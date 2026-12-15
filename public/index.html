@@ -26,7 +26,11 @@ button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .bar{display:flex;align-items:center;gap:10px;min-height:48px;margin-bottom:8px}
 .bar h1{flex:1;margin:0;font:600 24px/1.1 Inter,system-ui,sans-serif}
 /* library */
-#imppanel{background:var(--card);border-radius:12px;padding:12px;margin-bottom:12px}
+.panel{background:var(--card);border-radius:12px;padding:12px;margin-bottom:12px}
+.panel label.sw{display:flex;align-items:center;gap:12px;min-height:44px;cursor:pointer}
+.panel input[type=checkbox]{width:22px;height:22px;accent-color:var(--ink);margin:0}
+.bar h1+button,.bar button{flex:none}#setbtn{padding:0 10px}
+.edits{display:flex;flex-direction:column;gap:4px;justify-content:center}.edits button{min-height:40px;font-size:14px}.edits .delb{color:#e03131}
 #imppanel h2{font-size:15px;margin:0 0 6px}
 textarea{width:100%;min-height:84px;font-size:16px;border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--bg)}
 .row{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
@@ -42,7 +46,6 @@ textarea{width:100%;min-height:84px;font-size:16px;border:1px solid var(--line);
 .open .st.done{color:var(--ok)}
 .tags{display:flex;flex-wrap:wrap;gap:4px;margin:3px 0}
 .tags i{font-style:normal;font-size:12px;border:1px solid var(--line);border-radius:9px;padding:0 6px;color:var(--mute)}
-.del{min-width:44px;padding:0;color:var(--mute);background:none;border:none}
 .empty{color:var(--mute);text-align:center;padding:24px 0}
 /* puzzle */
 #pv .bar .t{flex:1;line-height:1.2}
@@ -50,7 +53,7 @@ textarea{width:100%;min-height:84px;font-size:16px;border:1px solid var(--line);
 #by{color:var(--mute);font-size:13px}
 #clock{font-variant-numeric:tabular-nums;color:var(--mute);font-size:15px}
 #back{font-size:24px;padding:0 14px}
-.bw{position:relative;width:min(100%,560px,calc(100dvh - 330px));margin:0 auto}
+.bw{position:relative;width:min(100%,560px,calc(100dvh - 400px));margin:0 auto}
 #board{width:100%;aspect-ratio:1;display:block;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #card{position:absolute;inset:0;background:color-mix(in srgb,var(--bg) 96%,transparent);border:1px solid var(--line);border-radius:12px;padding:16px;overflow:auto;display:flex;flex-direction:column;gap:10px;animation:cardin 200ms ease-out;transform-origin:center}
 @keyframes cardin{from{scale:.97;opacity:0}}
@@ -60,11 +63,12 @@ textarea{width:100%;min-height:84px;font-size:16px;border:1px solid var(--line);
 #msg{min-height:22px;margin:6px 0 2px;font-size:14px;text-align:center}
 #msg.done{color:var(--ok);font-weight:600}#msg.warn{color:var(--acc)}
 .ctl{max-width:560px;margin:0 auto}
-.modes,.pad,.acts{display:grid;gap:6px;margin-top:6px}
+.modes,.pad{display:grid;gap:6px;margin-top:6px}
 .modes{grid-template-columns:repeat(4,minmax(0,1fr))}
-.pad{grid-template-columns:repeat(5,minmax(0,1fr))}
-.acts{grid-template-columns:repeat(3,minmax(0,1fr))}
-.modes svg,.acts svg{display:block;margin:auto}
+.pad{grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,.8fr)}
+.pad .side{color:var(--mute)}
+.checkbtn{width:100%;margin-top:6px}
+.modes svg,.pad svg{display:block;margin:auto}
 #info{padding:0 10px;color:var(--mute)}#info.on{color:var(--bg)}
 .pad button{font-size:21px;font-weight:600;min-height:50px}
 .pad .sw i{display:block;width:26px;height:26px;margin:auto;border-radius:50%;background:var(--c);border:1px solid rgba(0,0,0,.15)}
@@ -73,8 +77,9 @@ textarea{width:100%;min-height:84px;font-size:16px;border:1px solid var(--line);
 @media (prefers-reduced-motion:reduce){.view,#card,.won{animation:none!important}}
 </style></head><body>
 <section id="lv" class="view">
-  <div class="bar"><h1>Sudoku</h1><button id="impbtn" aria-expanded="false">Import</button></div>
-  <div id="imppanel" hidden>
+  <div class="bar"><h1>Sudoku</h1><button id="editbtn" aria-pressed="false">Edit</button><button id="impbtn" aria-expanded="false">Import</button><button id="setbtn" aria-expanded="false" aria-label="Settings"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.2"/><circle cx="10" cy="17" r="2.2"/></g></svg></button></div>
+  <div id="setpanel" class="panel" hidden><label class="sw"><input type="checkbox" id="live"><span>Mark conflicts while playing</span></label></div>
+  <div id="imppanel" class="panel" hidden>
     <h2>Add puzzles</h2>
     <textarea id="links" placeholder="Paste SudokuPad or f-puzzles links, one per line"></textarea>
     <div class="row"><button id="imp">Import</button><button id="adv">Sudoku Adventure</button></div>
@@ -95,7 +100,7 @@ textarea{width:100%;min-height:84px;font-size:16px;border:1px solid var(--line);
     <div id="msg"></div>
     <div class="modes" id="modes"></div>
     <div class="pad" id="pad"></div>
-    <div class="acts"><button data-a="undo" aria-label="Undo" title="Undo"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 4 9l5 5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></g></svg></button><button data-a="redo" aria-label="Redo" title="Redo"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" style="scale:-1 1"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 4 9l5 5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></g></svg></button><button data-a="check">Check</button></div>
+    <button data-a="check" class="checkbtn">Check</button>
   </div>
 </section>
 <script src="lz-string.min.js"></script>

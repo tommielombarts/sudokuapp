@@ -6,7 +6,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const rc=s=>{const m=/R(-?\d+)C(-?\d+)/i.exec(s);return m?[m[1]-1,m[2]-1]:null};
 const plural=(k,w)=>`${k} ${w}${k===1?'':'s'}`;
 const clockText=t=>{t=t|0;const h=t/3600|0,m=(t/60|0)%60,s=t%60,p=x=>String(x).padStart(2,'0');return h?`${h}:${p(m)}:${p(s)}`:`${p(m)}:${p(s)}`};
-let lib=store.get('sp_lib',[]),cur=null,st=null,sel=new Set(),bad=new Set(),mode='digit',hist={},filters=new Set(),wonFlash=false,pushed=false;
+let settings=store.get('sp_settings',{}),editing=false,lib=store.get('sp_lib',[]),cur=null,st=null,sel=new Set(),bad=new Set(),mode='digit',hist={},filters=new Set(),wonFlash=false,pushed=false;
 const saveLib=()=>store.set('sp_lib',lib.map(({p,...x})=>x.raw?x:{p,...x}));
 
 // ---- decoding ----
@@ -128,14 +128,21 @@ function renderLib(){
   $('chips').innerHTML=keys.map(f=>`<button data-f="${esc(f)}" class="${filters.has(f)?'on':''}" aria-pressed="${filters.has(f)}">${esc(f)}<small>${all[f]}</small></button>`).join('');
   const shown=lib.filter(x=>[...filters].every(f=>(x.p.feats||[]).includes(f))).sort((a,b)=>(numOf(a)??1e9)-(numOf(b)??1e9)||a.added-b.added);
   $('list').innerHTML=shown.length?shown.map(x=>{const {vb,h}=svg(x.p,x.s,{thumb:1}),[cls,txt]=status(x),num=numOf(x);
-    return `<li><button class="open" data-o="${x.id}"><svg viewBox="${vb}" aria-hidden="true">${h}</svg><span><b>${num?num+' · ':''}${esc(x.p.title)}</b>${x.p.author?`<span class="by">by ${esc(x.p.author)}</span>`:''}<span class="tags">${(x.p.feats||[]).filter(f=>!/×/.test(f)).map(f=>`<i>${esc(f)}</i>`).join('')}</span><span class="st ${cls}">${txt}</span></span></button><button class="del" data-d="${x.id}" aria-label="Delete ${esc(x.p.title)}">✕</button></li>`}).join('')
+    return `<li><button class="open" data-o="${x.id}"><svg viewBox="${vb}" aria-hidden="true">${h}</svg><span><b>${num?num+' · ':''}${esc(x.p.title)}</b>${x.p.author?`<span class="by">by ${esc(x.p.author)}</span>`:''}<span class="tags">${(x.p.feats||[]).filter(f=>!/×/.test(f)).map(f=>`<i>${esc(f)}</i>`).join('')}</span><span class="st ${cls}">${txt}</span></span></button>${editing?`<span class="edits">${x.s?`<button data-r="${x.id}">Reset</button>`:''}<button class="delb" data-d="${x.id}">Delete</button></span>`:''}</li>`}).join('')
     :`<li class="empty">${lib.length?'No puzzles match these filters.':'No puzzles yet. Tap Import to add links, or load the Sudoku Adventure series.'}</li>`;
 }
 $('chips').onclick=e=>{const f=e.target.closest('[data-f]')?.dataset.f;if(!f)return;filters.has(f)?filters.delete(f):filters.add(f);renderLib()};
-$('list').onclick=e=>{const o=e.target.closest('[data-o]')?.dataset.o,d=e.target.closest('[data-d]')?.dataset.d;
-  if(o){pushed=true;location.hash=o}
+$('list').onclick=e=>{const o=e.target.closest('[data-o]')?.dataset.o,d=e.target.closest('[data-d]')?.dataset.d,r=e.target.closest('[data-r]')?.dataset.r;
+  if(o&&!editing){pushed=true;location.hash=o}
+  if(r){const x=lib.find(y=>y.id===r);if(x&&confirm(`Clear all progress and the timer for “${x.p.title}”?`)){x.s=null;delete hist[x.id];saveLib();renderLib()}}
   if(d){const x=lib.find(y=>y.id===d);if(x&&confirm(`Delete “${x.p.title}” and its progress?`)){lib=lib.filter(y=>y.id!==d);saveLib();renderLib()}}};
-$('impbtn').onclick=()=>{const p=$('imppanel'),open=p.hidden;p.hidden=!open;$('impbtn').setAttribute('aria-expanded',open);$('impbtn').classList.toggle('on',open)};
+const panel=(btn,pnl)=>{const open=$(pnl).hidden;['imppanel','setpanel'].forEach(x=>$(x).hidden=true);['impbtn','setbtn'].forEach(x=>{$(x).setAttribute('aria-expanded',false);$(x).classList.remove('on')});
+  if(open){$(pnl).hidden=false;$(btn).setAttribute('aria-expanded',true);$(btn).classList.add('on')}};
+$('impbtn').onclick=()=>panel('impbtn','imppanel');
+$('setbtn').onclick=()=>panel('setbtn','setpanel');
+$('editbtn').onclick=()=>{editing=!editing;$('editbtn').textContent=editing?'Done':'Edit';$('editbtn').classList.toggle('on',editing);$('editbtn').setAttribute('aria-pressed',editing);renderLib()};
+$('live').checked=!!settings.live;
+$('live').onchange=e=>{settings.live=e.target.checked;store.set('sp_settings',settings)};
 async function add(links){
   const have=new Set(lib.map(x=>x.src).filter(Boolean)),all=[...new Set(links.split(/\s+/).filter(Boolean))],todo=all.filter(l=>!have.has(l));
   if(!todo.length){$('impmsg').textContent=all.length?'Already in your library.':'';return}
@@ -171,7 +178,7 @@ const back=()=>{if(pushed){pushed=false;history.back()}else location.replace('#'
 
 function openPuzzle(x){
   cur=x;st=x.s||fresh(x.p.n*x.p.n);if(!st.cr)st=fresh(x.p.n*x.p.n);
-  hist[x.id]=hist[x.id]||{u:[],r:[]};sel=new Set();bad=new Set();wonFlash=false;
+  hist[x.id]=hist[x.id]||{u:[],r:[]};sel=new Set();wonFlash=false;live();
   const num=numOf(x);$('ttl').textContent=(num?num+' · ':'')+x.p.title;$('by').textContent=x.p.author?'by '+x.p.author:'';
   $('ctitle').textContent=$('ttl').textContent;$('cby').textContent=$('by').textContent;
   $('rulestxt').textContent=x.p.rules||'Normal sudoku rules apply.';
@@ -193,6 +200,7 @@ setInterval(()=>{if(cur&&st.started&&!st.done&&!$('pv').hidden&&$('card').hidden
 document.addEventListener('visibilitychange',()=>{if(cur)save()});
 
 // ---- input ----
+const arrow=f=>`<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"${f}><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 4 9l5 5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></g></svg>`;
 const MODES=[['digit','Digit'],['corner','Corner'],['centre','Centre'],['colour','Colour']];
 const T=(x,y,t,s=6.5,w=500)=>`<text x="${x}" y="${y}" font-size="${s}" font-weight="${w}" text-anchor="middle" fill="currentColor">${t}</text>`;
 const ICONS={digit:T(12,16.6,'5',12,600),corner:T(7.4,9.6,'1')+T(16.6,9.6,'2')+T(7.4,18.6,'3'),centre:T(12,14.3,'123'),
@@ -200,7 +208,9 @@ const ICONS={digit:T(12,16.6,'5',12,600),corner:T(7.4,9.6,'1')+T(16.6,9.6,'2')+T
 const icon=k=>`<svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true">${ICONS[k]}<rect x="3.5" y="3.5" width="17" height="17" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>`;
 function renderModes(){
   $('modes').innerHTML=MODES.map(([k,l])=>`<button data-m="${k}" class="${mode===k?'on':''}" aria-label="${l}" title="${l}">${icon(k)}</button>`).join('');
-  $('pad').innerHTML=[1,2,3,4,5,6,7,8,9].map(d=>mode==='colour'?`<button data-k="${d}" class="sw" style="--c:${COLS[d]}" aria-label="Colour ${d}"><i></i></button>`:`<button data-k="${d}">${d}</button>`).join('')+'<button data-k="del" aria-label="Erase">⌫</button>';
+  const dk=d=>mode==='colour'?`<button data-k="${d}" class="sw" style="--c:${COLS[d]}" aria-label="Colour ${d}"><i></i></button>`:`<button data-k="${d}">${d}</button>`;
+  const side=['<button data-k="del" class="side" aria-label="Erase" title="Erase">⌫</button>',`<button data-a="undo" class="side" aria-label="Undo" title="Undo">${arrow('')}</button>`,`<button data-a="redo" class="side" aria-label="Redo" title="Redo">${arrow(' style="scale:-1 1"')}</button>`];
+  $('pad').innerHTML=[0,1,2].map(r=>[1,2,3].map(c=>dk(r*3+c)).join('')+side[r]).join('');
 }
 const setMode=m=>{mode=m;renderModes()};
 // Buttons act on pointerup: after a drag on the board (touch-action:none) Chromium drops the next tap's click.
@@ -211,8 +221,9 @@ function press(b){const d=b.dataset;if(d.m)setMode(d.m);else if(d.k)key(d.k);els
   pv.addEventListener('click',e=>{const b=e.target.closest('button');if(b&&e.detail===0)press(b)})}
 const H=()=>hist[cur.id];
 function pushUndo(){H().u.push(JSON.stringify(st));H().r=[];if(H().u.length>500)H().u.shift()}
-function restore(from,to){if(!from.length)return;to.push(JSON.stringify(st));const t=st.t,started=st.started;st=JSON.parse(from.pop());st.t=t;st.started=started;bad.clear();save();setMsg();draw()}
-function edit(fn){if(!st.started){st.started=true;showCard(false)}pushUndo();fn();bad.clear();if(st.done&&!complete())st.done=false;save();autoSolve();setMsg();draw()}
+function restore(from,to){if(!from.length)return;to.push(JSON.stringify(st));const t=st.t,started=st.started;st=JSON.parse(from.pop());st.t=t;st.started=started;live();save();setMsg();draw()}
+const live=()=>{bad=settings.live?conflicts():new Set()};
+function edit(fn){if(!st.started){st.started=true;showCard(false)}pushUndo();fn();live();if(st.done&&!complete())st.done=false;save();autoSolve();setMsg();draw()}
 function apply(d){
   if(!cur||!sel.size)return;const G=cur.p.given,cells=[...sel].filter(i=>!G[i]);
   edit(()=>{
