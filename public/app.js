@@ -1,11 +1,13 @@
 {
-const SAMPLES={"classic":"https://f-puzzles.com/?load=N4IgzglgXgpiBcBOANCALhNAbO8QGEsBDMSAYwAIAKMIgWwAccBKEVIgVzQAsB7AJwTh6TOKgDm/CABMEAbTmgAbkSwdcAVgkQlMAHYI0/dQF9ky1eoQBmbboPwjp82eCuQKtbgDsd/YeMYV2CXFwBdZEUPS1wANj8HJyDQt3NorwQARgSA5wsMpBzHQPdPK3gtEHEdf2K8kLcIxVKYhBQqmsSStLLcAA4ipIbhntb4eI77XOTGyPzygcnaoZSG9PKJ6qm6mZH53FslrtMm/YQAFkHu1Jv1/qv60YLDreXrtd6sh6DTu4RfI7TPYtAoAJm+wKeGwhpxB0MBO0ht0+8HBCJWZ3gi1ex12sNWUNwl3R1z+8GyJLyZPaOKBBMxlVpiPxNw+Y2xnTprMJ/whPMKlJ+EXAvDUGF4DjkWlsl3ivgGKGy4LlyHB2RQ0uQlwG6uQAxlquQWhVAy0KF88Wyl3BBuVeqNyFsvkVyF82VsKHB2od8RQlodTsNA2t9t8l118VsmsuWnBA39zrCJiAA==","variant":"https://sudokupad.app/fpuzzlesN4IgzglgXgpiBcBOANCALhNAbO8QDUBDAJwkIDs0ACYmcgExmKrRjGoApyB7awmmISxUADgFcoUHAEoQqQmLQALbsQThCAWxE45IAOal6CANonQANyFjcAVlT6IFugjTEbAX2TAvP774D/IJ8AXWRzQL8oyJiwiOCYhIS46KTU9I8UxKiQKywbBHsDJxd4N080gKzKmujqjNqq8IaW2ObsjuDc61wUYudyV3cYTLCQAGsILBxiAGNCfVxzEFmYabBTEAAlAEYAYQAmPV29gGZjg7OQMbyCvB3bEF8VtawN+BNtgDY9r+OfgDsxwBv2BeyBNx66gOAAYnmNlExNNxNDBWGoPqAsBByGxTJ8tqc9jtjgAWQ7HWxXVBbKmk64hTLyYjEbgAd1MoFW602W0ufzG2Nx7zM235xyJQJp5IAHAymSBaOQAEYUTkgIV4j4EmXE466o403XnGmIPb0kKMsZspQQMAiJgirE4rWik5SsV7OU0omIeVjegQABmQaYdFW6u5b15VL+NKpEIVxEIGG4kdeIu2Zu9Wb2fqtHiAA==="};
 const ADVENTURE=['1-which-way','2-auitw','3-snap-shot','4-ali','5-akau','6-auiac','7-collision','8-eoau','9-vi-x-vi-xv','10-btl','11-xventure','12-kaa','13-poau','14-caesium','15-sbsau'].map(s=>'https://sudokupad.app/adventure/'+s);
 const $=id=>document.getElementById(id);
 const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
-let lib=store.get('sp_lib',[]),cur=null,st=null,sel=new Set(),mode='digit',undo=[];
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const rc=s=>{const m=/R(\d+)C(\d+)/i.exec(s);return m?[m[1]-1,m[2]-1]:null};
+const rc=s=>{const m=/R(-?\d+)C(-?\d+)/i.exec(s);return m?[m[1]-1,m[2]-1]:null};
+const plural=(k,w)=>`${k} ${w}${k===1?'':'s'}`;
+const clockText=t=>{t=t|0;const h=t/3600|0,m=(t/60|0)%60,s=t%60,p=x=>String(x).padStart(2,'0');return h?`${h}:${p(m)}:${p(s)}`:`${p(m)}:${p(s)}`};
+let lib=store.get('sp_lib',[]),cur=null,st=null,sel=new Set(),bad=new Set(),mode='digit',hist={},filters=new Set(),wonFlash=false,pushed=false;
+const saveLib=()=>store.set('sp_lib',lib.map(({p,...x})=>x.raw?x:{p,...x}));
 
 // ---- decoding ----
 const fpuz=d=>{const j=LZString.decompressFromBase64(decodeURIComponent(d));if(!j)throw Error('f-puzzles data did not decompress');return JSON.parse(j)};
@@ -13,25 +15,27 @@ const scl=d=>{const j=LZString.decompressFromBase64(decodeURIComponent(d));
   if(j){try{return {...JSON.parse(j),_scl:1}}catch{}}
   throw Error('SudokuPad native (scl) puzzle: its compact format is not supported yet')};
 async function decode(link){
-  link=link.trim(); if(!link)return null;
-  if(/^[0-9.]{81}$/.test(link)){const g=[...Array(9)].map((_,r)=>[...Array(9)].map((_,c)=>{const v=+link[r*9+c]||0;return v?{value:v,given:true}:{}}));return {size:9,title:'Pasted grid',grid:g}}
+  if(/^[0-9.]{81}$/.test(link)){const g=[...Array(9)].map((_,r)=>[...Array(9)].map((_,c)=>{const v=+link[r*9+c]||0;return v?{value:v,given:true}:{}}));return {raw:{size:9,title:'Pasted grid',grid:g},long:''}}
   let m=/[?&]load=([^&\s]+)/.exec(link)||/sudokupad\.app\/(?:sudoku\/)?fpuzzles([^?\s#]+)/.exec(link);
-  if(m)return fpuz(m[1]);
+  if(m)return {raw:fpuz(m[1]),long:link};
   m=/sudokupad\.app\/(?:sudoku\/)?scl([^?\s#]+)/.exec(link);
-  if(m)return scl(m[1]);
+  if(m)return {raw:scl(m[1]),long:link};
   m=/sudokupad\.app\/(?:sudoku\/)?([^?\s#]+)/.exec(link);
-  if(m){let r;try{r=await fetch('api/puzzle/'+m[1])}catch{throw Error('Short link: needs a connection to fetch from SudokuPad')}
-    if(!r.ok)throw Error(`SudokuPad has no puzzle at ${m[1]}`);
+  if(m){let r;try{r=await fetch('api/puzzle/'+m[1])}catch{throw Error(navigator.onLine?'Could not reach SudokuPad':'You’re offline: short links need a connection')}
+    if(r.status===404)throw Error(`SudokuPad has no puzzle at ${m[1]}`);
+    if(!r.ok)throw Error(`SudokuPad did not answer for ${m[1]}`);
     const t=(await r.text()).trim();
-    if(t.startsWith('fpuz'))return fpuz(t.slice(4));
-    if(t.startsWith('scl'))return scl(t.slice(3));
+    if(t.startsWith('fpuz'))return {raw:fpuz(t.slice(4)),long:'https://sudokupad.app/fpuzzles'+t.slice(4)};
+    if(t.startsWith('scl'))return {raw:scl(t.slice(3)),long:'https://sudokupad.app/'+t};
     throw Error(`Unknown data format for ${m[1]}`)}
   throw Error('Unrecognised link');
 }
+const KEYF={killercage:'Killer',thermometer:'Thermo',arrow:'Arrow',renban:'Renban',whispers:'Whispers',palindrome:'Palindrome',betweenline:'Between lines',difference:'Kropki',ratio:'Kropki',xv:'XV',littlekillersum:'Little killer',odd:'Odd/even',even:'Odd/even'};
+const RULEF=[[/region sum/i,'Region sum'],[/sequence line/i,'Sequence lines'],[/outside/i,'Outside'],[/sandwich/i,'Sandwich'],[/skyscraper/i,'Skyscraper'],[/entropic/i,'Entropic'],[/zipper/i,'Zipper'],[/nabner/i,'Nabner'],[/anti-?king/i,'Anti-king'],[/anti-?knight/i,'Anti-knight'],[/irregular/i,'Irregular']];
 function norm(p){
   const n=p.size||(p.grid&&p.grid.length)||9;
-  const given=[],reg=[];
-  for(let r=0;r<n;r++)for(let c=0;c<n;c++){const x=p.grid?.[r]?.[c]||{};given.push(x.given&&x.value?x.value:0);reg.push(x.region??null)}
+  const given=[],reg=[];let irregular=false;
+  for(let r=0;r<n;r++)for(let c=0;c<n;c++){const x=p.grid?.[r]?.[c]||{};given.push(x.given&&x.value?+x.value:0);reg.push(x.region??null);if(x.region!=null)irregular=true}
   const box=n===9?[3,3]:n===6?[2,3]:n===4?[2,2]:[n,1];
   for(let i=0;i<n*n;i++)if(reg[i]===null){const r=i/n|0,c=i%n;reg[i]=(r/box[0]|0)*(n/box[1])+(c/box[1]|0)}
   const cells=a=>(a||[]).map(rc).filter(Boolean);
@@ -40,7 +44,13 @@ function norm(p){
   const lk=(p.littlekillersum||[]).map(o=>({at:rc(o.cell||''),dir:o.direction||'',v:o.value||''})).filter(o=>o.at);
   const texts=(p.text||[]).flatMap(o=>cells(o.cells).map(c=>[c,o.value||'',o.size||.5,/^#0{3}(0{3})?$/.test(o.fontC||'#000')?'currentColor':o.fontC]));
   const outside=[...lk.map(o=>o.at),...texts.map(t=>t[0])].some(([r,c])=>r<0||c<0||r>=n||c>=n);
-  return {n,given,reg,title:p.title||'Untitled',author:p.author||'',rules:p.ruleset||'',pad:outside?1:.05,solution:p.solution&&p.solution.length===n*n?p.solution:null,
+  const rules=p.ruleset||'';
+  const feats=new Set([`${n}×${n}`]);
+  for(const k in KEYF)if(p[k]?.length)feats.add(KEYF[k]);
+  RULEF.forEach(([re,l])=>re.test(rules)&&feats.add(l));
+  if(irregular)feats.add('Irregular');
+  return {n,given,reg,title:p.title||'Untitled',author:p.author||'',rules,pad:outside?1:.05,feats:[...feats],
+    solution:p.solution&&p.solution.length===n*n?p.solution.map(Number):null,
     cages:(p.killercage||[]).map(o=>({c:cells(o.cells),v:o.value||''})),
     thermos:lines('thermometer'),betweens:lines('betweenline'),arrows:(p.arrow||[]).map(o=>({b:cells(o.cells),l:(o.lines||[]).map(cells)})),
     lns:[...lines('renban').map(l=>[l,'#c77dff']),...lines('whispers').map(l=>[l,'#45c46b']),...lines('palindrome').map(l=>[l,'#9aa5b1']),...(p.line||[]).flatMap(o=>(o.lines||[]).map(l=>[cells(l),o.outlineC||'#9aa5b1',o.width]))],
@@ -49,47 +59,21 @@ function norm(p){
     odd:cells((p.odd||[]).map(o=>o.cell)),even:cells((p.even||[]).map(o=>o.cell)),lk,texts,
     unsupported:Object.keys(p).filter(k=>!known.includes(k)&&p[k]&&(!Array.isArray(p[k])||p[k].length))};
 }
-
-// ---- library ----
 lib.forEach(x=>{if(x.raw)x.p=norm(x.raw)});
-async function add(links){
-  const ok=[],bad=[],all=links.split(/\s+/).filter(Boolean);
-  $('impmsg').textContent=`Importing ${all.length}…`;
-  for(const l of all){
-    try{const raw=await decode(l),p=norm(raw);const id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);lib.push({id,src:l,raw,p,s:null,added:Date.now()});ok.push(p.title)}
-    catch(e){bad.push(e.message)}
-  }
-  store.set('sp_lib',lib);renderList();
-  $('impmsg').textContent=(ok.length?`Imported ${ok.length}. `:'')+(bad.length?`Failed ${bad.length}: ${bad.join('; ')}`:'');
-  if(ok.length&&!cur)open(lib[lib.length-1].id);
-}
-function renderList(){
-  $('list').innerHTML=lib.length?lib.map(x=>{const f=x.s?x.s.v.filter((v,i)=>v&&!x.p.given[i]).length:0,t=x.p.given.filter(v=>!v).length;
-    return `<li><span>${esc(x.p.title)}<small>${x.s?.done?'Solved':f?`${f}/${t} filled`:'Not started'}${x.p.unsupported.length?' · some features not drawn':''}</small></span><button data-o="${x.id}">Open</button><button data-d="${x.id}" aria-label="Delete">✕</button></li>`}).join(''):'<li><span>Empty. Import links or add the samples.</span></li>';
-}
-$('list').onclick=e=>{const o=e.target.dataset.o,d=e.target.dataset.d;if(o)open(o);if(d){lib=lib.filter(x=>x.id!==d);if(cur?.id===d){cur=null;st=null;draw()}store.set('sp_lib',lib);renderList()}};
-$('imp').onclick=()=>{add($('links').value);$('links').value=''};
-$('samp').onclick=()=>add(SAMPLES.classic+'\n'+SAMPLES.variant);
-$('adv').onclick=()=>{const have=new Set(lib.map(x=>x.src)),todo=ADVENTURE.filter(u=>!have.has(u));if(todo.length)add(todo.join('\n'));else $('impmsg').textContent='All Sudoku Adventure puzzles are already in your library.'};
-
-function open(id){
-  cur=lib.find(x=>x.id===id);const N=cur.p.n*cur.p.n;
-  st=cur.s||{v:cur.p.given.slice(),cr:Array(N).fill(''),ce:Array(N).fill(''),co:Array(N).fill(0),t:0};
-  sel=new Set();undo=[];$('ttl').textContent=cur.p.title;
-  $('msg').innerHTML=cur.p.unsupported.length?`<span class="warn">Not drawn yet: ${esc(cur.p.unsupported.join(', '))}</span>`:'';
-  $('rules').hidden=!cur.p.rules;$('rulestxt').textContent=cur.p.rules||'';
-  const P=cur.p.pad??.05;$('board').setAttribute('viewBox',`${-P} ${-P} ${cur.p.n+2*P} ${cur.p.n+2*P}`);draw();
-}
-const save=()=>{cur.s=st;store.set('sp_lib',lib);renderList()};
+const numOf=x=>+(/\/adventure\/(\d+)-/.exec(x.src||'')||[])[1]||null;
+const fresh=N=>({v:cur.p.given.slice(),cr:Array(N).fill(''),ce:Array(N).fill(''),co:Array(N).fill(0),t:0});
 
 // ---- drawing ----
 const COLS=['','#ff9a9a','#ffd27a','#fff27a','#9be89b','#8fd3ff','#c8a8ff','#ffb3e6','#bdbdbd','#555'];
-function draw(){
-  const sv=$('board');if(!cur){sv.innerHTML='';return}
-  const {n,given,reg,cages,thermos,arrows,lns,dots,betweens=[],xv=[],odd=[],even=[],lk=[],texts=[]}=cur.p,ctr=([r,c])=>`${c+.5},${r+.5}`;let h='';
+const POS=[[.24,.34],[.76,.34],[.24,.86],[.76,.86],[.5,.34],[.5,.86],[.24,.6],[.76,.6],[.5,.6]];
+const POSL=[...POS.slice(1),POS[0]];
+function svg(p,s,o={}){
+  const {n,given,reg,cages,thermos,arrows,lns,dots,betweens=[],xv=[],odd=[],even=[],lk=[],texts=[]}=p,ctr=([r,c])=>`${c+.5},${r+.5}`,P=p.pad??.05;let h='';
+  const S=o.sel||new Set(),B=o.bad||new Set();
   for(let i=0;i<n*n;i++){const r=i/n|0,c=i%n;
-    if(st.co[i])h+=`<rect x="${c}" y="${r}" width="1" height="1" fill="${COLS[st.co[i]]}" opacity=".6"/>`;
-    if(sel.has(i))h+=`<rect x="${c}" y="${r}" width="1" height="1" style="fill:var(--sel)" opacity=".8"/>`}
+    if(s&&s.co[i])h+=`<rect x="${c}" y="${r}" width="1" height="1" fill="${COLS[s.co[i]]}" opacity=".6"/>`;
+    if(B.has(i))h+=`<rect x="${c}" y="${r}" width="1" height="1" fill="#ff4d4d" opacity=".35"/>`;
+    if(S.has(i))h+=`<rect x="${c}" y="${r}" width="1" height="1" style="fill:var(--selc)"/>`}
   odd.forEach(([r,c])=>h+=`<circle cx="${c+.5}" cy="${r+.5}" r=".38" fill="#9aa5b1" opacity=".45"/>`);
   even.forEach(([r,c])=>h+=`<rect x="${c+.14}" y="${r+.14}" width=".72" height=".72" fill="#9aa5b1" opacity=".45"/>`);
   betweens.forEach(l=>{h+=`<polyline points="${l.map(ctr).join(' ')}" fill="none" stroke="#9aa5b1" stroke-width=".06"/>`;[l[0],l[l.length-1]].forEach(([r,c])=>h+=`<circle cx="${c+.5}" cy="${r+.5}" r=".4" fill="none" stroke="#9aa5b1" stroke-width=".05"/>`)});
@@ -98,14 +82,15 @@ function draw(){
   arrows.forEach(a=>{a.b.forEach(([r,c])=>h+=`<circle cx="${c+.5}" cy="${r+.5}" r=".4" fill="none" stroke="#8a96a3" stroke-width=".05"/>`);
     a.l.forEach(l=>{if(l.length<2)return;const [r1,c1]=l[l.length-2],[r2,c2]=l[l.length-1],ang=Math.atan2(r2-r1,c2-c1),x=c2+.5,y=r2+.5,k=.22;
       h+=`<polyline points="${l.map(ctr).join(' ')}" fill="none" stroke="#8a96a3" stroke-width=".05"/><polyline points="${x-k*Math.cos(ang-.6)},${y-k*Math.sin(ang-.6)} ${x},${y} ${x-k*Math.cos(ang+.6)},${y-k*Math.sin(ang+.6)}" fill="none" stroke="#8a96a3" stroke-width=".05"/>`})});
-  cages.forEach(({c:cs,v})=>{const S=new Set(cs.map(([r,c])=>r*n+c)),d=.1;
-    cs.forEach(([r,c])=>{const has=(a,b)=>S.has(a*n+b)&&a>=0&&b>=0&&a<n&&b<n;
-      if(!has(r-1,c))h+=`<line x1="${c+(has(r,c-1)?0:d)}" y1="${r+d}" x2="${c+1-(has(r,c+1)?0:d)}" y2="${r+d}"/>`;
-      if(!has(r+1,c))h+=`<line x1="${c+(has(r,c-1)?0:d)}" y1="${r+1-d}" x2="${c+1-(has(r,c+1)?0:d)}" y2="${r+1-d}"/>`;
-      if(!has(r,c-1))h+=`<line x1="${c+d}" y1="${r+(has(r-1,c)?0:d)}" x2="${c+d}" y2="${r+1-(has(r+1,c)?0:d)}"/>`;
-      if(!has(r,c+1))h+=`<line x1="${c+1-d}" y1="${r+(has(r-1,c)?0:d)}" x2="${c+1-d}" y2="${r+1-(has(r+1,c)?0:d)}"/>`});
-    if(v!==''){const [r,c]=cs.slice().sort((a,b)=>a[0]-b[0]||a[1]-b[1])[0];h+=`<rect x="${c+.04}" y="${r+.04}" width=".3" height=".24" style="fill:var(--bg)"/><text x="${c+.07}" y="${r+.24}" font-size=".2" fill="currentColor">${esc(v)}</text>`}});
-  h=h.replace(/<line /g,'<line stroke="currentColor" stroke-width=".025" stroke-dasharray=".08 .06" ');
+  const labels=new Set();let cg='';
+  cages.forEach(({c:cs,v})=>{const C=new Set(cs.map(([r,c])=>r*n+c)),d=.1;
+    cs.forEach(([r,c])=>{const has=(a,b)=>C.has(a*n+b)&&a>=0&&b>=0&&a<n&&b<n;
+      if(!has(r-1,c))cg+=`<line x1="${c+(has(r,c-1)?0:d)}" y1="${r+d}" x2="${c+1-(has(r,c+1)?0:d)}" y2="${r+d}"/>`;
+      if(!has(r+1,c))cg+=`<line x1="${c+(has(r,c-1)?0:d)}" y1="${r+1-d}" x2="${c+1-(has(r,c+1)?0:d)}" y2="${r+1-d}"/>`;
+      if(!has(r,c-1))cg+=`<line x1="${c+d}" y1="${r+(has(r-1,c)?0:d)}" x2="${c+d}" y2="${r+1-(has(r+1,c)?0:d)}"/>`;
+      if(!has(r,c+1))cg+=`<line x1="${c+1-d}" y1="${r+(has(r-1,c)?0:d)}" x2="${c+1-d}" y2="${r+1-(has(r+1,c)?0:d)}"/>`});
+    if(v!==''){const [r,c]=cs.slice().sort((a,b)=>a[0]-b[0]||a[1]-b[1])[0];labels.add(r*n+c);cg+=`<rect x="${c+.04}" y="${r+.04}" width=".3" height=".24" style="fill:var(--bg)"/><text x="${c+.07}" y="${r+.24}" font-size=".2" fill="currentColor">${esc(v)}</text>`}});
+  h+=cg.replace(/<line /g,'<line stroke="currentColor" stroke-width=".025" stroke-dasharray=".08 .06" ');
   for(let i=0;i<n*n;i++){const r=i/n|0,c=i%n;
     if(c<n-1)h+=`<line x1="${c+1}" y1="${r}" x2="${c+1}" y2="${r+1}" stroke="currentColor" stroke-width="${reg[i]!==reg[i+1]?.06:.015}"/>`;
     if(r<n-1)h+=`<line x1="${c}" y1="${r+1}" x2="${c+1}" y2="${r+1}" stroke="currentColor" stroke-width="${reg[i]!==reg[i+n]?.06:.015}"/>`}
@@ -115,65 +100,173 @@ function draw(){
   lk.forEach(({at:[r,c],dir,v})=>{const dx=dir.includes('L')?-1:dir.includes('R')?1:0,dy=dir.includes('U')?-1:dir.includes('D')?1:0,x=c+.5,y=r+.5,x2=x+.46*dx,y2=y+.46*dy,a=Math.atan2(dy,dx),k=.12;
     h+=`<text x="${x-.08*dx}" y="${y+.12-.08*dy}" font-size=".34" text-anchor="middle" fill="currentColor">${esc(v)}</text><polyline points="${x+.28*dx},${y+.28*dy} ${x2},${y2}" fill="none" stroke="currentColor" stroke-width=".03"/><polyline points="${x2-k*Math.cos(a-.6)},${y2-k*Math.sin(a-.6)} ${x2},${y2} ${x2-k*Math.cos(a+.6)},${y2-k*Math.sin(a+.6)}" fill="none" stroke="currentColor" stroke-width=".03"/>`});
   texts.forEach(([[r,c],v,sz,col])=>h+=`<text x="${c+.5}" y="${r+.5+sz*.3}" font-size="${sz*.8}" text-anchor="middle" fill="${esc(col)}">${esc(v)}</text>`);
-  const pos=[[.18,.26],[.82,.26],[.18,.9],[.82,.9],[.5,.26],[.5,.9],[.18,.58],[.82,.58],[.5,.58]];
-  for(let i=0;i<n*n;i++){const r=i/n|0,c=i%n,v=st.v[i];
-    if(v)h+=`<text x="${c+.5}" y="${r+.72}" font-size=".62" text-anchor="middle" fill="${given[i]?'currentColor':'#1f7ae0'}" font-weight="${given[i]?600:400}">${v}</text>`;
-    else{ [...st.cr[i]].forEach((d,k)=>h+=`<text x="${c+pos[k][0]}" y="${r+pos[k][1]-.04}" font-size=".22" text-anchor="middle" fill="#1f7ae0">${d}</text>`);
-      if(st.ce[i])h+=`<text x="${c+.5}" y="${r+.57}" font-size="${st.ce[i].length>4?.17:.24}" text-anchor="middle" fill="#1f7ae0">${st.ce[i]}</text>`}}
-  sv.innerHTML=h;
+  if(S.size){let e='';const w=.035;S.forEach(i=>{const r=i/n|0,c=i%n,has=(a,b)=>a>=0&&b>=0&&a<n&&b<n&&S.has(a*n+b);
+    if(!has(r-1,c))e+=`M${c} ${r+w}H${c+1}`;if(!has(r+1,c))e+=`M${c} ${r+1-w}H${c+1}`;if(!has(r,c-1))e+=`M${c+w} ${r}V${r+1}`;if(!has(r,c+1))e+=`M${c+1-w} ${r}V${r+1}`});
+    h+=`<path d="${e}" fill="none" style="stroke:var(--sell)" stroke-width=".07"/>`}
+  for(let i=0;i<n*n;i++){const r=i/n|0,c=i%n,v=s?s.v[i]:given[i];
+    if(v)h+=`<text x="${c+.5}" y="${r+.72}" font-size=".62" text-anchor="middle" ${given[i]?'fill="currentColor" font-weight="600"':`style="fill:${B.has(i)?'#e03131':'var(--user)'}"`}>${v}</text>`;
+    else if(s&&!o.thumb){const pos=labels.has(i)?POSL:POS;
+      [...s.cr[i]].forEach((d,k)=>h+=`<text x="${c+pos[k][0]}" y="${r+pos[k][1]-.04}" font-size=".22" text-anchor="middle" style="fill:var(--user)">${d}</text>`);
+      if(s.ce[i])h+=`<text x="${c+.5}" y="${r+.57}" font-size="${s.ce[i].length>4?.17:.24}" text-anchor="middle" style="fill:var(--user)">${s.ce[i]}</text>`}}
+  if(o.won)for(let i=0;i<n*n;i++){const r=i/n|0,c=i%n;h+=`<rect class="won" x="${c}" y="${r}" width="1" height="1" fill="#45c46b" style="animation-delay:${(r+c)*45}ms"/>`}
+  return {vb:`${-P} ${-P} ${n+2*P} ${n+2*P}`,h};
 }
+function draw(){
+  if(!cur)return;const {vb,h}=svg(cur.p,st,{sel,bad,won:wonFlash});
+  const b=$('board');b.setAttribute('viewBox',vb);b.innerHTML=h;
+}
+
+// ---- library ----
+function status(x){const s=x.s;if(s?.done)return ['done',`Solved · ${clockText(s.t)}`];
+  const f=s?s.v.filter((v,i)=>v&&!x.p.given[i]).length:0,t=x.p.given.filter(v=>!v).length;
+  return ['',f||s?.t?`${f}/${t} filled · ${clockText(s.t||0)}`:'Not started']}
+function renderLib(){
+  const all={};lib.forEach(x=>(x.p.feats||[]).forEach(f=>all[f]=(all[f]||0)+1));
+  [...filters].forEach(f=>{if(!all[f])filters.delete(f)});
+  const keys=Object.keys(all).sort((a,b)=>(/×/.test(b)-/×/.test(a))||all[b]-all[a]||a.localeCompare(b));
+  $('chips').hidden=keys.length<2;
+  $('chips').innerHTML=keys.map(f=>`<button data-f="${esc(f)}" class="${filters.has(f)?'on':''}" aria-pressed="${filters.has(f)}">${esc(f)}<small>${all[f]}</small></button>`).join('');
+  const shown=lib.filter(x=>[...filters].every(f=>(x.p.feats||[]).includes(f))).sort((a,b)=>(numOf(a)??1e9)-(numOf(b)??1e9)||a.added-b.added);
+  $('list').innerHTML=shown.length?shown.map(x=>{const {vb,h}=svg(x.p,x.s,{thumb:1}),[cls,txt]=status(x),num=numOf(x);
+    return `<li><button class="open" data-o="${x.id}"><svg viewBox="${vb}" aria-hidden="true">${h}</svg><span><b>${num?num+' · ':''}${esc(x.p.title)}</b>${x.p.author?`<span class="by">by ${esc(x.p.author)}</span>`:''}<span class="tags">${(x.p.feats||[]).filter(f=>!/×/.test(f)).map(f=>`<i>${esc(f)}</i>`).join('')}</span><span class="st ${cls}">${txt}</span></span></button><button class="del" data-d="${x.id}" aria-label="Delete ${esc(x.p.title)}">✕</button></li>`}).join('')
+    :`<li class="empty">${lib.length?'No puzzles match these filters.':'No puzzles yet. Tap Import to add links, or load the Sudoku Adventure series.'}</li>`;
+}
+$('chips').onclick=e=>{const f=e.target.closest('[data-f]')?.dataset.f;if(!f)return;filters.has(f)?filters.delete(f):filters.add(f);renderLib()};
+$('list').onclick=e=>{const o=e.target.closest('[data-o]')?.dataset.o,d=e.target.closest('[data-d]')?.dataset.d;
+  if(o){pushed=true;location.hash=o}
+  if(d){const x=lib.find(y=>y.id===d);if(x&&confirm(`Delete “${x.p.title}” and its progress?`)){lib=lib.filter(y=>y.id!==d);saveLib();renderLib()}}};
+$('impbtn').onclick=()=>{const p=$('imppanel'),open=p.hidden;p.hidden=!open;$('impbtn').setAttribute('aria-expanded',open);$('impbtn').classList.toggle('on',open)};
+async function add(links){
+  const have=new Set(lib.map(x=>x.src).filter(Boolean)),all=[...new Set(links.split(/\s+/).filter(Boolean))],todo=all.filter(l=>!have.has(l));
+  if(!todo.length){$('impmsg').textContent=all.length?'Already in your library.':'';return}
+  const ok=[],bad=[];$('impmsg').textContent=`Importing ${todo.length}…`;
+  for(const l of todo){
+    try{const {raw,long}=await decode(l),p=norm(raw),id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);lib.push({id,src:l,long,raw,p,s:null,added:Date.now()});ok.push(p.title)}
+    catch(e){bad.push(e.message)}
+  }
+  saveLib();renderLib();
+  $('impmsg').textContent=[ok.length&&`Imported ${ok.length}.`,todo.length<all.length&&`${all.length-todo.length} already in your library.`,bad.length&&`Failed ${bad.length}: ${[...new Set(bad)].join('; ')}`].filter(Boolean).join(' ');
+}
+$('imp').onclick=()=>{const v=$('links').value;$('links').value='';add(v)};
+$('adv').onclick=()=>add(ADVENTURE.join('\n'));
+$('exp').onclick=async()=>{
+  const name=`sudoku-library-${new Date().toISOString().slice(0,10)}.json`,file=new File([JSON.stringify({app:'sudokuapp',v:1,lib:lib.map(({p,...x})=>x.raw?x:{p,...x})})],name,{type:'application/json'});
+  if(navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file]});return}catch(e){if(e.name==='AbortError')return}}
+  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
+$('rst').onclick=()=>$('rstfile').click();
+$('rstfile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{const d=JSON.parse(await f.text()),ids=new Set(lib.map(x=>x.id));let k=0;
+    for(const x of d.lib||[]){if(!x.id||ids.has(x.id)||!(x.raw||x.p))continue;if(x.raw)x.p=norm(x.raw);lib.push(x);k++}
+    saveLib();renderLib();$('impmsg').textContent=`Restored ${plural(k,'puzzle')}.`}
+  catch{$('impmsg').textContent='That file is not a library backup.'}};
+
+// ---- views ----
+function showView(v){const a=$('lv'),b=$('pv'),on=v==='puz'?b:a,off=v==='puz'?a:b;if(!off.hidden||on.hidden){off.hidden=true;on.hidden=false;on.classList.remove('enter-r','enter-l');void on.offsetWidth;on.classList.add(v==='puz'?'enter-r':'enter-l');scrollTo(0,0)}}
+function route(){
+  const x=lib.find(y=>y.id===location.hash.slice(1));
+  if(x)openPuzzle(x);else{if(cur)save();cur=null;st=null;renderLib();showView('lib')}
+}
+addEventListener('hashchange',route);
+const back=()=>{if(pushed){pushed=false;history.back()}else location.replace('#')};
+
+function openPuzzle(x){
+  cur=x;st=x.s||fresh(x.p.n*x.p.n);if(!st.cr)st=fresh(x.p.n*x.p.n);
+  hist[x.id]=hist[x.id]||{u:[],r:[]};sel=new Set();bad=new Set();wonFlash=false;
+  const num=numOf(x);$('ttl').textContent=(num?num+' · ':'')+x.p.title;$('by').textContent=x.p.author?'by '+x.p.author:'';
+  $('ctitle').textContent=$('ttl').textContent;$('cby').textContent=$('by').textContent;
+  $('rulestxt').textContent=x.p.rules||'Normal sudoku rules apply.';
+  $('splink').hidden=!x.long;if(x.long)$('splink').href=x.long;
+  setMsg();showCard(!st.started);renderModes();showClock();draw();showView('puz');
+}
+function showCard(on){$('card').hidden=!on;$('start').textContent=st.started?'Continue':'Start';$('reset').hidden=!st.started}
+const start=()=>{st.started=true;save();showCard(false)};
+const reset=()=>{if(!confirm('Clear all digits, marks, colours and the timer for this puzzle?'))return;
+  pushUndo();st=fresh(cur.p.n*cur.p.n);st.started=true;bad.clear();save();setMsg();showClock();draw();showCard(false)};
+function setMsg(t,cls=''){const m=$('msg');
+  if(t===undefined){if(st.done){t=`Solved in ${clockText(st.t)}`;cls='done'}else if(cur.p.unsupported.length){t='Not drawn yet: '+cur.p.unsupported.join(', ');cls='warn'}else t=''}
+  m.textContent=t;m.className=cls}
+const save=()=>{if(!cur)return;cur.s=st;saveLib()};
+
+// ---- timer ----
+function showClock(){$('clock').textContent=st?clockText(st.t||0):''}
+setInterval(()=>{if(cur&&st.started&&!st.done&&!$('pv').hidden&&$('card').hidden&&document.visibilityState==='visible'){st.t=(st.t||0)+1;showClock();if(st.t%5===0)save()}},1000);
+document.addEventListener('visibilitychange',()=>{if(cur)save()});
 
 // ---- input ----
 const MODES=[['digit','Digit'],['corner','Corner'],['centre','Centre'],['colour','Colour']];
-function renderModes(){$('modes').innerHTML=MODES.map(([k,l])=>`<button data-m="${k}" class="${mode===k?'on':''}">${l}</button>`).join('')}
-$('modes').onclick=e=>{if(e.target.dataset.m){mode=e.target.dataset.m;renderModes()}};
-$('pad').innerHTML=[1,2,3,4,5,6,7,8,9].map(d=>`<button data-k="${d}">${d}</button>`).join('')+'<button data-k="del">⌫</button><button data-k="undo">Undo</button><button data-k="check">Check</button><button data-k="restart">Reset</button><button data-k="clr">Desel.</button>';
-$('pad').onclick=e=>{const k=e.target.dataset.k;if(k)key(k)};
+function renderModes(){
+  $('modes').innerHTML=MODES.map(([k,l])=>`<button data-m="${k}" class="${mode===k?'on':''}">${l}</button>`).join('');
+  $('pad').innerHTML=[1,2,3,4,5,6,7,8,9].map(d=>mode==='colour'?`<button data-k="${d}" class="sw" style="--c:${COLS[d]}" aria-label="Colour ${d}"><i></i></button>`:`<button data-k="${d}">${d}</button>`).join('')+'<button data-k="del" aria-label="Erase">⌫</button>';
+}
+const setMode=m=>{mode=m;renderModes()};
+// Buttons act on pointerup: after a drag on the board (touch-action:none) Chromium drops the next tap's click.
+function press(b){const d=b.dataset;if(d.m)setMode(d.m);else if(d.k)key(d.k);else if(d.a)key(d.a);else if(b.id==='back')back();else if(b.id==='start')start();else if(b.id==='reset')reset()}
+{let down=null;const pv=$('pv');
+  pv.addEventListener('pointerdown',e=>{down=e.target.closest('button')});
+  pv.addEventListener('pointerup',e=>{const b=e.target.closest('button');if(b&&b===down&&(e.pointerType!=='mouse'||e.button===0))press(b);down=null});
+  pv.addEventListener('click',e=>{const b=e.target.closest('button');if(b&&e.detail===0)press(b)})}
+const H=()=>hist[cur.id];
+function pushUndo(){H().u.push(JSON.stringify(st));H().r=[];if(H().u.length>500)H().u.shift()}
+function restore(from,to){if(!from.length)return;to.push(JSON.stringify(st));const t=st.t,started=st.started;st=JSON.parse(from.pop());st.t=t;st.started=started;bad.clear();save();setMsg();draw()}
+function edit(fn){if(!st.started){st.started=true;showCard(false)}pushUndo();fn();bad.clear();if(st.done&&!complete())st.done=false;save();autoSolve();setMsg();draw()}
 function apply(d){
-  if(!cur||!sel.size)return;const N=cur.p.given;undo.push(JSON.stringify(st));
-  const cells=[...sel].filter(i=>!N[i]);
-  if(mode==='digit'){const all=cells.every(i=>st.v[i]===d);cells.forEach(i=>st.v[i]=all?0:d)}
-  else if(mode==='colour'){const all=[...sel].every(i=>st.co[i]===d);[...sel].forEach(i=>st.co[i]=all?0:d)}
-  else{const f=mode==='corner'?'cr':'ce',emp=cells.filter(i=>!st.v[i]),all=emp.every(i=>st[f][i].includes(d));
-    emp.forEach(i=>{let s=st[f][i].replace(String(d),'');if(!all)s=[...s+d].sort().join('');st[f][i]=s})}
-  save();draw();
+  if(!cur||!sel.size)return;const G=cur.p.given,cells=[...sel].filter(i=>!G[i]);
+  edit(()=>{
+    if(mode==='digit'){const all=cells.every(i=>st.v[i]===d);cells.forEach(i=>st.v[i]=all?0:d)}
+    else if(mode==='colour'){const all=[...sel].every(i=>st.co[i]===d);[...sel].forEach(i=>st.co[i]=all?0:d)}
+    else{const f=mode==='corner'?'cr':'ce',emp=cells.filter(i=>!st.v[i]),all=emp.every(i=>st[f][i].includes(d));
+      emp.forEach(i=>{let s=st[f][i].replace(String(d),'');if(!all)s=[...s+d].sort().join('');st[f][i]=s})}});
 }
 function key(k){
   if(!cur)return;
   if(/^[1-9]$/.test(k))return apply(+k);
-  if(k==='del'){undo.push(JSON.stringify(st));sel.forEach(i=>{if(cur.p.given[i])return;if(st.v[i])st.v[i]=0;else{st.cr[i]='';st.ce[i]='';st.co[i]=0}});save();draw()}
-  if(k==='undo'&&undo.length){st=JSON.parse(undo.pop());save();draw()}
-  if(k==='clr'){sel.clear();draw()}
-  if(k==='restart'){undo.push(JSON.stringify(st));const N=st.v.length;st={v:cur.p.given.slice(),cr:Array(N).fill(''),ce:Array(N).fill(''),co:Array(N).fill(0)};save();draw()}
+  if(k==='del'&&sel.size)edit(()=>sel.forEach(i=>{if(mode==='colour'){st.co[i]=0;return}if(cur.p.given[i])return;if(st.v[i])st.v[i]=0;else if(st.cr[i]||st.ce[i]){st.cr[i]='';st.ce[i]=''}else st.co[i]=0}));
+  if(k==='undo')restore(H().u,H().r);
+  if(k==='redo')restore(H().r,H().u);
   if(k==='check')check();
+  if(k==='rules')showCard($('card').hidden);
 }
-function check(){
-  const {n,reg,solution,cages}=cur.p,v=st.v,bad=new Set();
-  const groups=[];for(let r=0;r<n;r++){groups.push([...Array(n)].map((_,c)=>r*n+c));groups.push([...Array(n)].map((_,c)=>c*n+r))}
+const complete=()=>st.v.every(Boolean);
+function conflicts(){
+  const {n,reg,cages}=cur.p,v=st.v,b=new Set(),groups=[];
+  for(let r=0;r<n;r++){groups.push([...Array(n)].map((_,c)=>r*n+c));groups.push([...Array(n)].map((_,c)=>c*n+r))}
   const R={};reg.forEach((g,i)=>(R[g]=R[g]||[]).push(i));groups.push(...Object.values(R));
   cages.forEach(cg=>groups.push(cg.c.map(([r,c])=>r*n+c)));
-  groups.forEach(g=>{const seen={};g.forEach(i=>{if(!v[i])return;if(seen[v[i]]!==undefined){bad.add(i);bad.add(seen[v[i]])}seen[v[i]]=i})});
-  cages.forEach(cg=>{const ids=cg.c.map(([r,c])=>r*n+c);if(cg.v!==''&&ids.every(i=>v[i])&&ids.reduce((s,i)=>s+v[i],0)!=cg.v)ids.forEach(i=>bad.add(i))});
-  const full=v.every(Boolean);let wrong=0;if(solution)v.forEach((x,i)=>{if(x&&x!==solution[i])wrong++});
-  sel=bad;draw();
-  const m=bad.size?`${bad.size} conflicting cells highlighted.`:full?(solution?(wrong?`${wrong} wrong digits.`:'Solved!'):'Complete, no rule conflicts found (no solution in link to compare).'):solution&&wrong?`No conflicts, but ${wrong} digits don't match the solution.`:'No conflicts so far.';
-  $('msg').textContent=m;if(full&&!bad.size&&!wrong){st.done=true;save()}
+  groups.forEach(g=>{const seen={};g.forEach(i=>{if(!v[i])return;if(seen[v[i]]!==undefined){b.add(i);b.add(seen[v[i]])}seen[v[i]]=i})});
+  cages.forEach(cg=>{const ids=cg.c.map(([r,c])=>r*n+c);if(cg.v!==''&&ids.every(i=>v[i])&&ids.reduce((s,i)=>s+v[i],0)!=cg.v)ids.forEach(i=>b.add(i))});
+  return b;
+}
+const wrongCount=()=>{const s=cur.p.solution;return s?st.v.filter((x,i)=>x&&s[i]&&x!==s[i]).length:0};
+function autoSolve(){
+  if(st.done||!complete()||conflicts().size||wrongCount())return;
+  st.done=true;save();wonFlash=true;setTimeout(()=>{wonFlash=false},1200);
+  if(navigator.vibrate)navigator.vibrate(30);
+}
+function check(){
+  bad=conflicts();const w=wrongCount();draw();
+  if(st.done)return setMsg();
+  if(bad.size)return setMsg(`${plural(bad.size,'conflicting cell')} marked.`,'warn');
+  if(w)return setMsg(`No conflicts, but ${w} ${w===1?'digit doesn’t':'digits don’t'} match the solution.`,'warn');
+  setMsg(cur.p.solution?'Looks good so far.':'No conflicts so far. This puzzle has no solution to compare with.');
 }
 // selection by pointer drag
 const sv=$('board');let drag=false,adding=true;
 const cellAt=e=>{const b=sv.getBoundingClientRect(),n=cur.p.n,P=cur.p.pad??.05,x=Math.floor((e.clientX-b.left)/b.width*(n+2*P)-P),y=Math.floor((e.clientY-b.top)/b.height*(n+2*P)-P);return x>=0&&y>=0&&x<n&&y<n?y*n+x:null};
-sv.addEventListener('pointerdown',e=>{if(!cur)return;const i=cellAt(e);if(i===null)return;drag=true;sv.setPointerCapture(e.pointerId);
+sv.addEventListener('pointerdown',e=>{if(!cur)return;const i=cellAt(e);if(i===null)return;drag=true;
   if(!(e.ctrlKey||e.metaKey||e.shiftKey)){if(sel.size===1&&sel.has(i)){sel.clear();drag=false;draw();return}sel.clear()}
   adding=!sel.has(i)||!(e.ctrlKey||e.metaKey);adding?sel.add(i):sel.delete(i);draw()});
 sv.addEventListener('pointermove',e=>{if(!drag)return;const i=cellAt(e);if(i!==null&&sel.has(i)!==adding){adding?sel.add(i):sel.delete(i);draw()}});
-addEventListener('pointerup',()=>drag=false);
-addEventListener('keydown',e=>{if(e.target.tagName==='TEXTAREA'||!cur)return;
+addEventListener('pointerup',()=>drag=false);addEventListener('pointercancel',()=>drag=false);
+addEventListener('keydown',e=>{if(e.target.tagName==='TEXTAREA'||!cur||$('pv').hidden)return;
   if(/^[1-9]$/.test(e.key)){apply(+e.key);e.preventDefault()}
   else if(e.key==='Backspace'||e.key==='Delete')key('del');
-  else if((e.ctrlKey||e.metaKey)&&e.key==='z'){key('undo');e.preventDefault()}
-  else if(e.key===' '){const i=MODES.findIndex(m=>m[0]===mode);mode=MODES[(i+1)%4][0];renderModes();e.preventDefault()}
+  else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){key(e.shiftKey?'redo':'undo');e.preventDefault()}
+  else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='y'){key('redo');e.preventDefault()}
+  else if(e.key===' '){const i=MODES.findIndex(m=>m[0]===mode);setMode(MODES[(i+1)%4][0]);e.preventDefault()}
+  else if(e.key==='Escape'){sel.clear();draw()}
   else if(e.key.startsWith('Arrow')&&sel.size){const n=cur.p.n,last=[...sel].pop(),r=last/n|0,c=last%n,d={ArrowUp:[-1,0],ArrowDown:[1,0],ArrowLeft:[0,-1],ArrowRight:[0,1]}[e.key];
     const j=((r+d[0]+n)%n)*n+(c+d[1]+n)%n;if(!e.shiftKey)sel.clear();sel.add(j);draw();e.preventDefault()}});
-renderModes();renderList();if(lib.length)open(lib[lib.length-1].id);else draw();
+document.addEventListener('touchstart',()=>{},{passive:true});
+renderModes();route();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 }

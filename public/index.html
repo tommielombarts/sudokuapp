@@ -1,65 +1,101 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Sudoku</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Sudoku">
-<meta name="theme-color" content="#4fb3e8">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0b1726" media="(prefers-color-scheme: dark)">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#0b1726);--ink:light-dark(#10223a,#e8eef6);--sky:#4fb3e8;--acc:#ff7a1a;--mute:light-dark(#5b6b80,#9fb0c4);--line:light-dark(#d5dde7,#24364d);--sel:light-dark(#ffe7a3,#5a4a12);--card:light-dark(#f2f6fa,#12233a)}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0b1726);--ink:light-dark(#10223a,#e8eef6);--acc:#ff7a1a;--mute:light-dark(#5b6b80,#9fb0c4);--line:light-dark(#d5dde7,#24364d);--card:light-dark(#f2f6fa,#12233a);
+  --user:light-dark(#1f6fd1,#7cbcff);--selc:light-dark(rgba(43,124,255,.16),rgba(110,170,255,.2));--sell:light-dark(#2b7cff,#7cbcff);--bad:#ff4d4d;--ok:#2fa84f;interpolate-size:allow-keywords}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-ui,-apple-system,sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%}
 button,textarea{font:inherit;color:inherit}
-button{min-height:44px;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:0 12px;cursor:pointer}
+button{min-height:44px;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:0 12px;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:scale 150ms ease-out}
+button:active{scale:.97}
 button:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-header{background:var(--sky);color:#10223a;padding:calc(14px + env(safe-area-inset-top)) 16px 14px}
-header h1{margin:0;font:600 26px/1.1 Outfit,Inter,sans-serif}
-main{max-width:1100px;margin:0 auto;padding:16px;display:grid;gap:20px;grid-template-columns:minmax(0,1fr)}
-@media(min-width:860px){main{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}}
-#ttl{margin:0 0 8px;font-weight:600;font-size:18px}
-#board{width:100%;max-width:560px;aspect-ratio:1;display:block;touch-action:none;user-select:none;-webkit-user-select:none}
-.pad{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;max-width:560px;margin-top:10px}
-.modes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;max-width:560px;margin-top:10px}
-.pad button{font-size:20px;font-weight:600}
-#msg{min-height:24px;margin-top:8px;font-size:14px}
-.warn{color:var(--acc)}
-#rules{max-width:560px;margin:0 0 8px;font-size:14px}
-#rules summary{cursor:pointer;color:var(--mute)}
-#rulestxt{white-space:pre-line;margin:6px 0 0}
-h2{font:600 18px/1.2 Outfit,Inter,sans-serif;margin:0 0 8px}
-textarea{width:100%;min-height:90px;font-size:16px;border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--card)}
-.row{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 18px}
-ul{list-style:none;padding:0;margin:0;display:grid;gap:6px}
-li{display:flex;gap:8px;align-items:center;background:var(--card);border-radius:10px;padding:6px 6px 6px 12px}
-li span{flex:1;overflow-wrap:anywhere;font-size:15px}
-li small{color:var(--mute);display:block}
-.note{color:var(--mute);font-size:13px}
+.view{max-width:600px;margin:0 auto;padding:calc(8px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom))}
+.view.enter-r{animation:enr 260ms cubic-bezier(.2,.8,.2,1)}.view.enter-l{animation:enl 260ms cubic-bezier(.2,.8,.2,1)}
+@keyframes enr{from{translate:24px 0;opacity:0}}@keyframes enl{from{translate:-24px 0;opacity:0}}
+.bar{display:flex;align-items:center;gap:10px;min-height:48px;margin-bottom:8px}
+.bar h1{flex:1;margin:0;font:600 24px/1.1 Inter,system-ui,sans-serif}
+/* library */
+#imppanel{background:var(--card);border-radius:12px;padding:12px;margin-bottom:12px}
+#imppanel h2{font-size:15px;margin:0 0 6px}
+textarea{width:100%;min-height:84px;font-size:16px;border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--bg)}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+#impmsg{color:var(--mute);font-size:14px;min-height:0}
+#chips{display:flex;gap:6px;overflow-x:auto;padding:2px 0 10px;scrollbar-width:none}
+#chips button{flex:none;min-height:34px;border-radius:17px;font-size:14px;white-space:nowrap;padding:0 12px}
+#chips small{color:var(--mute);margin-left:4px}#chips .on small{color:inherit;opacity:.7}
+#list{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+#list li{display:flex;gap:4px;align-items:stretch}
+.open{flex:1;display:flex;gap:12px;align-items:center;text-align:left;padding:8px;min-height:84px}
+.open svg{width:68px;height:68px;flex:none;color:var(--ink);background:var(--bg);border-radius:4px}
+.open b{display:block;font-weight:600}.open .by,.open .st{display:block;color:var(--mute);font-size:13px}
+.open .st.done{color:var(--ok)}
+.tags{display:flex;flex-wrap:wrap;gap:4px;margin:3px 0}
+.tags i{font-style:normal;font-size:12px;border:1px solid var(--line);border-radius:9px;padding:0 6px;color:var(--mute)}
+.del{min-width:44px;padding:0;color:var(--mute);background:none;border:none}
+.empty{color:var(--mute);text-align:center;padding:24px 0}
+/* puzzle */
+#pv .bar .t{flex:1;line-height:1.2}
+#pv .bar b{display:block;font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#by{color:var(--mute);font-size:13px}
+#clock{font-variant-numeric:tabular-nums;color:var(--mute);font-size:15px}
+#back{font-size:24px;padding:0 14px}
+.bw{position:relative;width:min(100%,560px,calc(100dvh - 330px));margin:0 auto}
+#board{width:100%;aspect-ratio:1;display:block;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#card{position:absolute;inset:0;background:color-mix(in srgb,var(--bg) 96%,transparent);border:1px solid var(--line);border-radius:12px;padding:16px;overflow:auto;display:flex;flex-direction:column;gap:10px;animation:cardin 200ms ease-out;transform-origin:center}
+@keyframes cardin{from{scale:.97;opacity:0}}
+#card h2{margin:0;font-size:20px}#card .by{color:var(--mute);margin-top:-6px}
+#rulestxt{white-space:pre-line;margin:0;flex:1;font-size:15px}
+#card .row{margin:0}#card a{color:var(--mute);font-size:14px;align-self:center}
+#msg{min-height:22px;margin:6px 0 2px;font-size:14px;text-align:center}
+#msg.done{color:var(--ok);font-weight:600}#msg.warn{color:var(--acc)}
+.ctl{max-width:560px;margin:0 auto}
+.modes,.pad,.acts{display:grid;gap:6px;margin-top:6px}
+.modes{grid-template-columns:repeat(4,minmax(0,1fr))}
+.pad{grid-template-columns:repeat(5,minmax(0,1fr))}
+.acts{grid-template-columns:repeat(4,minmax(0,1fr))}
+.pad button{font-size:21px;font-weight:600;min-height:50px}
+.pad .sw i{display:block;width:26px;height:26px;margin:auto;border-radius:50%;background:var(--c);border:1px solid rgba(0,0,0,.15)}
+.won{animation:won 900ms ease-out both}
+@keyframes won{0%{opacity:0}35%{opacity:.55}100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.view,#card,.won{animation:none!important}}
 </style></head><body>
-<header><h1>Sudoku</h1></header>
-<main>
-<section id="play">
-<p id="ttl">No puzzle loaded</p>
-<details id="rules" hidden><summary>Rules</summary><p id="rulestxt"></p></details>
-<svg id="board" viewBox="0 0 9 9"></svg>
-<div class="modes" id="modes"></div>
-<div class="pad" id="pad"></div>
-<div id="msg"></div>
+<section id="lv" class="view">
+  <div class="bar"><h1>Sudoku</h1><button id="impbtn" aria-expanded="false">Import</button></div>
+  <div id="imppanel" hidden>
+    <h2>Add puzzles</h2>
+    <textarea id="links" placeholder="Paste SudokuPad or f-puzzles links, one per line"></textarea>
+    <div class="row"><button id="imp">Import</button><button id="adv">Sudoku Adventure</button></div>
+    <h2>Backup</h2>
+    <div class="row"><button id="exp">Export library</button><button id="rst">Restore</button><input id="rstfile" type="file" accept=".json,application/json" hidden></div>
+  </div>
+  <div id="impmsg"></div>
+  <div id="chips"></div>
+  <ul id="list"></ul>
 </section>
-<section id="lib">
-<h2>Import links</h2>
-<textarea id="links" placeholder="Paste one or more f-puzzles or SudokuPad links, one per line"></textarea>
-<div class="row"><button id="imp">Import</button><button id="samp">Add samples</button><button id="adv">Sudoku Adventure</button></div>
-<div id="impmsg" class="note"></div>
-<h2>Library</h2>
-<ul id="list"></ul>
-<p class="note">The samples are test data: one classic puzzle, and one variant grid that only tests rendering. Puzzles and progress are saved on this device.</p>
+<section id="pv" class="view" hidden>
+  <div class="bar"><button id="back" aria-label="Library">‹</button><div class="t"><b id="ttl"></b><span id="by"></span></div><span id="clock"></span></div>
+  <div class="bw"><svg id="board"></svg>
+    <div id="card" hidden><h2 id="ctitle"></h2><div class="by" id="cby"></div><p id="rulestxt"></p>
+      <div class="row"><button id="start" class="on">Start</button><button id="reset">Reset</button></div><a id="splink" target="_blank" rel="noopener">Open in SudokuPad</a></div>
+  </div>
+  <div class="ctl">
+    <div id="msg"></div>
+    <div class="modes" id="modes"></div>
+    <div class="pad" id="pad"></div>
+    <div class="acts"><button data-a="undo">Undo</button><button data-a="redo">Redo</button><button data-a="check">Check</button><button data-a="rules">Rules</button></div>
+  </div>
 </section>
-</main>
 <script src="lz-string.min.js"></script>
 <script src="app.js"></script>
 </body></html>
