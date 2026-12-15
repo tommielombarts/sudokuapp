@@ -39,7 +39,10 @@ textarea{width:100%;min-height:84px;font-size:16px;border:1px solid var(--line);
 #chips button{flex:none;min-height:34px;border-radius:17px;font-size:14px;white-space:nowrap;padding:0 12px}
 #chips small{color:var(--mute);margin-left:4px}#chips .on small{color:inherit;opacity:.7}
 #list{list-style:none;padding:0;margin:0;display:grid;gap:8px}
-#list li{display:flex;gap:4px;align-items:stretch}
+#list li{display:flex;gap:4px;align-items:stretch;content-visibility:auto;contain-intrinsic-size:auto 86px}
+.tools{display:flex;gap:8px;margin-bottom:8px}.tools button{flex:none}
+#q{flex:1;min-height:44px;font:inherit;font-size:16px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--bg);color:inherit}
+#q:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 .open{flex:1;display:flex;gap:12px;align-items:center;text-align:left;padding:8px;min-height:84px}
 .open svg{width:68px;height:68px;flex:none;color:var(--ink);background:var(--bg);border-radius:4px}
 .open b{display:block;font-weight:600}.open .by,.open .st{display:block;color:var(--mute);font-size:13px}
@@ -47,6 +50,7 @@ textarea{width:100%;min-height:84px;font-size:16px;border:1px solid var(--line);
 .tags{display:flex;flex-wrap:wrap;gap:4px;margin:3px 0}
 .tags i{font-style:normal;font-size:12px;border:1px solid var(--line);border-radius:9px;padding:0 6px;color:var(--mute)}
 .empty{color:var(--mute);text-align:center;padding:24px 0}
+#list .more{height:1px}
 /* puzzle */
 #pv .bar .t{flex:1;line-height:1.2}
 #pv .bar b{display:block;font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -89,6 +93,7 @@ textarea{width:100%;min-height:84px;font-size:16px;border:1px solid var(--line);
     <div class="row"><button id="exp">Export library</button><button id="rst">Restore</button><input id="rstfile" type="file" accept=".json,application/json" hidden></div>
   </div>
   <div id="impmsg"></div>
+  <div id="tools" class="tools" hidden><input id="q" type="search" inputmode="search" placeholder="Number, title or setter" aria-label="Search puzzles"><button id="next">Next unsolved</button></div>
   <div id="chips"></div>
   <ul id="list"></ul>
 </section>
