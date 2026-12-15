@@ -294,16 +294,19 @@ function fadeKeys(){
 let kcOpen=false,kcCage=null;
 const kcDigits=()=>{const p=cur.p,s=p.solution;if(s&&s.some(Boolean))return [...new Set(s.filter(Boolean).map(x=>x%10))].sort((a,b)=>a-b);
   const m=Math.min(9,Math.max(p.R,p.C));return [...(p.zero?[0]:[]),...Array.from({length:m},(_,i)=>i+1)]};
-function kcCombos(sum,n,D){const out=[],pick=(k,left,acc)=>{if(acc.length===n){if(!left)out.push(acc.join(''));return}
-  for(let i=k;i<D.length;i++){if(D[i]>left)break;pick(i+1,left-D[i],[...acc,D[i]])}};pick(0,sum,[]);return out}
-function kcShow(on){kcOpen=on;$('kc').hidden=!on;$('calc').classList.toggle('on',on);$('calc').setAttribute('aria-expanded',on);if(on){kcCage=null;kcAuto();kcRender()}}
+function kcCombos(sum,n,D,rp){const out=[],pick=(k,left,acc)=>{if(acc.length===n){if(!left)out.push(acc.join(''));return}
+  for(let i=k;i<D.length;i++){if(D[i]>left)break;pick(rp?i:i+1,left-D[i],[...acc,D[i]])}};pick(0,sum,[]);return out}
+// Repeats lets a set use a digit more than once. It starts on when the rules say digits can repeat; a tap sets it for the puzzle.
+const kcRep=()=>st.krep??/\b(can|may)\s+(be\s+)?repeat/i.test((cur.p.rules||'').normalize('NFKC'));
+const kcKey=()=>$('ksum').value+'/'+$('kn').value+(kcRep()?'r':'');
+function kcShow(on){kcOpen=on;$('krep').setAttribute('aria-pressed',kcRep());$('kc').hidden=!on;$('calc').classList.toggle('on',on);$('calc').setAttribute('aria-expanded',on);if(on){kcCage=null;kcAuto();kcRender()}}
 function kcRender(){if(!kcOpen)return;const sum=+$('ksum').value,n=+$('kn').value,l=$('kl');
   if(!$('ksum').value||!n){l.innerHTML='<p>Enter a sum and a number of cells, or select a cage.</p>';return}
-  const cs=kcCombos(sum,n,kcDigits()),x=(st.kx||{})[sum+'/'+n]||[];
+  const cs=kcCombos(sum,n,kcDigits(),kcRep()),x=(st.kx||{})[kcKey()]||[];
   // Sets read down in columns, three for up to five digits and two for longer sets, as many rows as fit before the list scrolls.
   const k=n>5?2:3,fit=Math.max(1,Math.floor((l.clientHeight+6)/42));l.style.gridTemplateColumns=`repeat(${k},minmax(0,1fr))`;l.style.gridTemplateRows=`repeat(${Math.max(Math.min(cs.length,fit),Math.ceil(cs.length/k))},36px)`;
   l.innerHTML=cs.length?cs.map(c=>`<button data-kc="${c}" class="${x.includes(c)?'x':''}" aria-pressed="${x.includes(c)}">${c}</button>`).join(''):'<p>No combinations.</p>'}
-function kcToggle(c){const k=$('ksum').value+'/'+$('kn').value,kx=st.kx=st.kx||{},x=kx[k]=kx[k]||[];
+function kcToggle(c){const k=kcKey(),kx=st.kx=st.kx||{},x=kx[k]=kx[k]||[];
   x.includes(c)?x.splice(x.indexOf(c),1):x.push(c);if(!x.length)delete kx[k];save();kcRender()}
 function kcAuto(){if(!kcOpen||!sel.size)return;
   const cg=(cur.p.sums||[]).find(o=>[...sel].every(i=>o.c.includes(i)));if(!cg||cg===kcCage)return;kcCage=cg;
@@ -617,7 +620,7 @@ function renderModes(){
 }
 const setMode=m=>{mode=m;renderModes()};
 // Buttons act on pointerup: after a drag on the board (touch-action:none) Chromium drops the next tap's click.
-function press(b){const d=b.dataset;if(d.m)setMode(d.m);else if(d.k)key(d.k);else if(d.a)key(d.a);else if(b.id==='back')back();else if(b.id==='info')key('rules');else if(b.id==='chk')key('check');else if(b.id==='calc')kcShow(!kcOpen);else if(b.id==='kcx')kcShow(false);else if(d.kc)kcToggle(d.kc);else if(b.id==='start')start();else if(b.id==='more')menu($('menu').hidden);else if(b.id==='mreset'){menu(false);reset()}else if(b.id==='wonview')showWon(false);else if(b.id==='wonlib'){showWon(false);back()}else if(b.id==='wonnext'){showWon(false);location.replace('#'+b.dataset.id)}}
+function press(b){const d=b.dataset;if(d.m)setMode(d.m);else if(d.k)key(d.k);else if(d.a)key(d.a);else if(b.id==='back')back();else if(b.id==='info')key('rules');else if(b.id==='chk')key('check');else if(b.id==='calc')kcShow(!kcOpen);else if(b.id==='kcx')kcShow(false);else if(b.id==='krep'){st.krep=!kcRep();save();b.setAttribute('aria-pressed',st.krep);kcRender()}else if(d.kc)kcToggle(d.kc);else if(b.id==='start')start();else if(b.id==='more')menu($('menu').hidden);else if(b.id==='mreset'){menu(false);reset()}else if(b.id==='wonview')showWon(false);else if(b.id==='wonlib'){showWon(false);back()}else if(b.id==='wonnext'){showWon(false);location.replace('#'+b.dataset.id)}}
 const menu=on=>{if(on){const ns=!cur?.p.solution;$('wrong').disabled=ns;$('wrongnote').hidden=!ns}$('menu').hidden=!on;$('more').setAttribute('aria-expanded',on);$('more').classList.toggle('on',on)};
 // Three switches for all puzzles: rule conflicts, digits that differ from the solution, and removing pencil marks a placed digit rules out (on unless switched off).
 $('live').checked=!!settings.live;$('wrong').checked=!!settings.wrong;$('auto').checked=settings.auto!==false;
