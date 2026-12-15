@@ -555,9 +555,10 @@ function renderModes(){
 const setMode=m=>{mode=m;renderModes()};
 // Buttons act on pointerup: after a drag on the board (touch-action:none) Chromium drops the next tap's click.
 function press(b){const d=b.dataset;if(d.m)setMode(d.m);else if(d.k)key(d.k);else if(d.a)key(d.a);else if(b.id==='back')back();else if(b.id==='info')key('rules');else if(b.id==='start')start();else if(b.id==='reset')reset();else if(b.id==='more')menu($('menu').hidden);else if(b.id==='mreset'){menu(false);reset()}}
-const menu=on=>{$('menu').hidden=!on;$('more').setAttribute('aria-expanded',on);$('more').classList.toggle('on',on)};
-$('live').checked=!!settings.live;
-$('live').onchange=e=>{settings.live=e.target.checked;store.set('sp_settings',settings);live();draw()};
+const menu=on=>{if(on)$('wrongrow').hidden=!cur?.p.solution;$('menu').hidden=!on;$('more').setAttribute('aria-expanded',on);$('more').classList.toggle('on',on)};
+// Three switches for all puzzles: rule conflicts, digits that differ from the solution, and removing pencil marks a placed digit rules out (on unless switched off).
+$('live').checked=!!settings.live;$('wrong').checked=!!settings.wrong;$('auto').checked=settings.auto!==false;
+['live','wrong','auto'].forEach(k=>$(k).onchange=e=>{settings[k]=e.target.checked;store.set('sp_settings',settings);if(cur){live();draw()}});
 addEventListener('pointerdown',e=>{if(!$('menu').hidden&&!e.target.closest('#menu,#more'))menu(false)});
 {let down=null;const pv=$('pv');
   pv.addEventListener('pointerdown',e=>{down=e.target.closest('button')});
@@ -566,12 +567,17 @@ addEventListener('pointerdown',e=>{if(!$('menu').hidden&&!e.target.closest('#men
 const H=()=>hist[cur.id];
 function pushUndo(){H().u.push(JSON.stringify(st));H().r=[];if(H().u.length>500)H().u.shift()}
 function restore(from,to){if(!from.length)return;to.push(JSON.stringify(st));const t=st.t,started=st.started;st=JSON.parse(from.pop());st.t=t;st.started=started;live();save();setMsg();draw()}
-const live=()=>{bad=settings.live?conflicts():new Set()};
+const wrongCells=()=>{const s=cur.p.solution;return s?st.v.map((x,i)=>x&&s[i]&&x!==s[i]?i:-1).filter(i=>i>=0):[]};
+const live=()=>{bad=settings.live?conflicts():new Set();if(settings.wrong)wrongCells().forEach(i=>bad.add(i))};
+// Cells that can't share a digit with cell i: its rows, columns, regions, no-repeat cages and extra regions.
+function peers(i){const p=cur.p;if(!p._peers){p._peers=[];const add=g=>g.forEach(a=>g.forEach(b=>{if(a!==b)(p._peers[a]=p._peers[a]||new Set()).add(b)}));
+  p.groups.forEach(add);(p.chk.diag||[]).forEach(add);(p.chk.extra||[]).forEach(add)}return p._peers[i]||new Set()}
 function edit(fn){if(!st.started){st.started=true;showCard(false)}pushUndo();fn();live();if(st.done&&!complete())st.done=false;save();autoSolve();setMsg();draw()}
 function apply(d){
   if(!cur||!sel.size)return;const G=cur.p.given,cells=[...sel].filter(i=>!G[i]);
   edit(()=>{
-    if(mode==='digit'){const all=cells.every(i=>st.v[i]===d);cells.forEach(i=>st.v[i]=all?0:d)}
+    if(mode==='digit'){const all=cells.every(i=>st.v[i]===d);cells.forEach(i=>st.v[i]=all?0:d);
+      if(!all&&settings.auto!==false){const ch=String(d%10);cells.forEach(i=>peers(i).forEach(j=>{st.cr[j]=st.cr[j].replace(ch,'');st.ce[j]=st.ce[j].replace(ch,'')}))}}
     else if(mode==='colour'){const ch=String(d),all=[...sel].every(i=>colsOf(st.co[i]).includes(ch));
       [...sel].forEach(i=>{let k=colsOf(st.co[i]).replace(ch,'');if(!all)k=[...k+ch].sort((a,b)=>(a==='x')-(b==='x')||a.localeCompare(b)).join('');st.co[i]=k})}
     else{const f=mode==='corner'?'cr':'ce',emp=cells.filter(i=>!st.v[i]),all=emp.every(i=>st[f][i].includes(String(d%10)));
