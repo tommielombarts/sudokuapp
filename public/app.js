@@ -332,10 +332,10 @@ function renderLib(){
   const act=sf!=='all'||filters.size>0;$('filt').hidden=$('tools').hidden=lib.length<2;$('filt').classList.toggle('act',act);
   $('fsum').hidden=!act;$('fsumt').textContent=[{todo:'Unsolved',done:'Solved'}[sf],...filters].filter(Boolean).join(' · ');
   const nx=upNext();$('conth').hidden=$('contl').hidden=!nx||!!query||act;
-  if(nx){$('conth').textContent=nx.id===settings.last?'Continue':'Up Next';$('contl').innerHTML=card(nx)}
+  if(nx){$('conth').textContent=nx.id===settings.last?'Continue':'Up Next';$('contl').innerHTML=card(nx,1)}
   const P=sectionsOf(shownList()),one=P.length<2;io.disconnect();
   $('welcome').hidden=lib.length>0&&!job?.adv;advUI();
-  $('list').innerHTML=P.length?P.map((p,k)=>(one?'':`<h3 class="ghead sec" id="sec${k}">${p.label}</h3>`)+`<ul class="list">${p.items.map(card).join('')}</ul>`).join('')
+  $('list').innerHTML=P.length?P.map((p,k)=>(one?'':`<h3 class="ghead sec" id="sec${k}">${p.label}</h3>`)+`<ul class="list">${p.items.map(x=>card(x)).join('')}</ul>`).join('')
     :lib.length?`<p class="empty">${settings.sf==='done'&&!query&&!filters.size?'No solved puzzles yet.':'No puzzles match.'}</p>`:'';
   $('lv').querySelectorAll('.list svg[data-t]:not([data-t=""])').forEach(el=>io.observe(el));
   $('idx').hidden=P.length<3;$('lv').classList.toggle('idx',P.length>=3);
@@ -355,21 +355,37 @@ addEventListener('pointerdown',e=>{if(!$('fmenu').hidden&&!e.target.closest('#fm
 $('fmenu').onclick=e=>{const b=e.target.closest('button');if(!b)return;const {sf,f}=b.dataset;
   if(sf){settings.sf=sf;store.set('sp_settings',settings)}else filters.has(f)?filters.delete(f):filters.add(f);renderLib()};
 $('fclear').onclick=()=>{settings.sf='all';store.set('sp_settings',settings);filters.clear();renderLib()};
-$('contl').onclick=e=>{const o=e.target.closest('[data-o]')?.dataset.o;if(o){pushed=true;location.hash=o}};
+$('contl').onclick=e=>{if(eat){eat=false;return}const o=e.target.closest('[data-o]')?.dataset.o;if(o){pushed=true;location.hash=o}};
 // A row: title, then setter and badges in grey; a green tick when solved or the filled count when started.
 const TICK='<svg class="tick" viewBox="0 0 20 20" aria-label="Solved"><path d="m4.5 10.5 3.6 3.6 7.4-8.2" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const CHEV='<svg class="chev" viewBox="0 0 8 14" aria-hidden="true"><path d="m1.5 1.5 5 5.5-5 5.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-function trail(x){const s=x.s;if(s?.done)return TICK;const f=s?s.v.filter(Boolean).length-x.m.ng:0;return f?`<span class="trail" aria-label="${f} of ${x.m.nf} filled">${f}/${x.m.nf}</span>`:''}
-const editBtns=x=>`<span class="edits">${x.s?`<button data-r="${x.id}">Reset</button>`:''}<button class="delb" data-d="${x.id}">Delete</button></span>`;
-const card=x=>{const num=numOf(x),th=x.th?.sig===sig(x)?x.th:null,f=x.m.f.filter(f=>!/×/.test(f)).sort((a,b)=>(b==='Needs SudokuPad')-(a==='Needs SudokuPad'));
+const filled=x=>x.s?x.s.v.filter(Boolean).length-x.m.ng:0;
+function trail(x){if(x.s?.done)return TICK;const f=filled(x);return f?`<span class="trail" aria-label="${f} of ${x.m.nf} filled">${f}/${x.m.nf}</span>`:''}
+const card=(x,plain)=>{const num=numOf(x),th=x.th?.sig===sig(x)?x.th:null,f=x.m.f.filter(f=>!/×/.test(f)).sort((a,b)=>(b==='Needs SudokuPad')-(a==='Needs SudokuPad'));
   const sub=[x.m.a,...f].filter(Boolean).map(esc).join(' · ');
-  return `<li><button class="open" data-o="${x.id}"><svg viewBox="${th?th.vb:'0 0 1 1'}" data-t="${th?'':x.id}" aria-hidden="true">${th?th.h:''}</svg><span><b>${num?num+' · ':''}${esc(x.m.t)}</b>${sub?`<span class="sub">${sub}</span>`:''}</span>${trail(x)}${editing?'':CHEV}</button>${editing?editBtns(x):''}</li>`};
+  const acts=plain?'':`<span class="acts">${x.s?`<button class="rb" data-r="${x.id}">Reset</button>`:''}<button class="db" data-d="${x.id}">Delete</button></span>`;
+  return `<li><div class="rowc">${editing&&!plain?`<button class="minus" data-x aria-label="Reset or delete ${esc(x.m.t)}"></button>`:''}<button class="open" data-o="${x.id}"><svg viewBox="${th?th.vb:'0 0 1 1'}" data-t="${th?'':x.id}" aria-hidden="true">${th?th.h:''}</svg><span><b>${num?num+' · ':''}${esc(x.m.t)}</b>${sub?`<span class="sub">${sub}</span>`:''}</span>${trail(x)}${editing&&!plain?'':CHEV}</button></div>${acts}</li>`};
 $('q').oninput=e=>{query=e.target.value.trim();renderLib()};
 $('list').onclick=e=>{const o=e.target.closest('[data-o]')?.dataset.o,d=e.target.closest('[data-d]')?.dataset.d,r=e.target.closest('[data-r]')?.dataset.r;
+  if(eat){eat=false;return}
+  if(e.target.closest('[data-x]')){const c=e.target.closest('.rowc');return slideRow(c,-c.nextElementSibling.offsetWidth)}
   if(o&&!editing){pushed=true;location.hash=o}
   if(r)resetLib(r);if(d)delLib(d)};
-const resetLib=async id=>{const x=lib.find(y=>y.id===id);if(x&&await ask(`All progress and the timer for “${x.m.t}” will be cleared.`,'Reset Puzzle')){x.s=null;localStorage.removeItem('sp_s_'+x.id);delete hist[x.id];renderLib()}};
-const delLib=async id=>{const x=lib.find(y=>y.id===id);if(x&&await ask(`“${x.m.t}” and its progress will be deleted from this device.`,'Delete Puzzle')){lib=lib.filter(y=>y.id!==id);saveIdx();localStorage.removeItem('sp_s_'+id);idb('readwrite',s=>s.delete(id));renderLib()}};
+// Rows slide left to show Reset and Delete, by a swipe or by the red button in Edit mode. A tap anywhere else slides an open row back.
+let openRow=null,eat=false;
+function slideRow(c,to,v=0){c._stop?.();c._stop=spring(parseFloat(c.style.translate)||0,to,v,x=>c.style.translate=Math.abs(x)<.5?'':`${x}px 0`);openRow=to?c:openRow===c?null:openRow}
+addEventListener('pointerdown',e=>{eat=false;if(openRow&&!e.target.closest('.acts')){if(!openRow.contains(e.target))slideRow(openRow,0);eat=true}},true);
+{let g=null;const L=$('list');
+  L.addEventListener('pointerdown',e=>{const c=e.target.closest('.rowc');if(c&&!e.target.closest('.minus'))g={id:e.pointerId,c,x:e.clientX,y:e.clientY,base:parseFloat(c.style.translate)||0,on:false,tr:tracker(),w:c.nextElementSibling.offsetWidth}});
+  L.addEventListener('pointermove',e=>{if(!g||e.pointerId!==g.id)return;const dx=e.clientX-g.x,dy=e.clientY-g.y;
+    if(!g.on){if(Math.abs(dy)>10&&Math.abs(dy)>Math.abs(dx)){g=null;return}if(Math.abs(dx)<10)return;g.on=true;g.c.setPointerCapture(e.pointerId);g.c._stop?.()}
+    g.tr.add(e,dx);let x=Math.min(0,g.base+dx);if(x<-g.w)x=-g.w+(x+g.w)*.3;g.c.style.translate=`${x}px 0`});
+  const end=e=>{if(!g||e.pointerId!==g.id)return;const s=g;g=null;
+    if(!s.on){if(s.c===openRow)slideRow(s.c,0);return}
+    eat=true;const x=parseFloat(s.c.style.translate)||0,v=s.tr.v();slideRow(s.c,v<-.3||v<.3&&x<-s.w/2?-s.w:0,v)};
+  L.addEventListener('pointerup',end);L.addEventListener('pointercancel',end)}
+const resetLib=async id=>{const x=lib.find(y=>y.id===id);if(x&&await ask(`All progress and the timer for “${x.m.t}” will be cleared.`,'Reset Puzzle')){x.s=null;localStorage.removeItem('sp_s_'+x.id);delete hist[x.id];renderLib()}else if(openRow)slideRow(openRow,0)};
+const delLib=async id=>{const x=lib.find(y=>y.id===id);if(x&&(!filled(x)&&!x.s?.t||await ask(`“${x.m.t}” and its progress will be deleted from this device.`,'Delete Puzzle'))){lib=lib.filter(y=>y.id!==id);saveIdx();localStorage.removeItem('sp_s_'+id);idb('readwrite',s=>s.delete(id));renderLib()}else if(openRow)slideRow(openRow,0)};
 const impPanel=open=>{const d=$('imppanel');if(open&&!d.open){advUI();d.showModal()}else if(!open)shut(d);$('impbtn').setAttribute('aria-expanded',open)};
 $('impbtn').onclick=()=>impPanel(true);$('impdone').onclick=()=>impPanel(false);
 onBackdrop($('imppanel'),()=>impPanel(false));$('imppanel').onclose=()=>$('impbtn').setAttribute('aria-expanded',false);
@@ -383,7 +399,7 @@ onBackdrop($('imppanel'),()=>impPanel(false));$('imppanel').onclose=()=>$('impbt
     spring(y,go?s.h:0,v,x=>d.style.translate=`0 ${x}px`,()=>{if(go){d.close();impPanel(false)}d.style.translate=''})};
   d.addEventListener('pointerup',end);d.addEventListener('pointercancel',end)}
 $('pastebtn').onclick=()=>{impPanel(true);$('links').focus()};
-$('editbtn').onclick=()=>{editing=!editing;$('editbtn').textContent=editing?'Done':'Edit';$('editbtn').style.fontWeight=editing?600:'';$('editbtn').setAttribute('aria-pressed',editing);renderLib()};
+$('editbtn').onclick=()=>{editing=!editing;$('lv').classList.toggle('editing',editing);$('editbtn').textContent=editing?'Done':'Edit';$('editbtn').style.fontWeight=editing?600:'';$('editbtn').setAttribute('aria-pressed',editing);renderLib()};
 // SudokuPad links are kept in one form, so the same puzzle is never added twice: no beta host, no query except the nogrid setting.
 const canon=l=>/^https?:\/\/(beta\.)?sudokupad\.app\//.test(l)?l.replace('://beta.sudokupad.app','://sudokupad.app').replace(/\?(?![^#]*setting-nogrid)[^#]*/,''):l;
 // The Sudoku Adventure list ships with the app; its rows show how much of it is on this device.
@@ -446,9 +462,9 @@ function showView(v){const a=$('lv'),b=$('pv'),toPuz=v==='puz';
   $('shade').animate([{opacity:toPuz?0:.1},{opacity:toPuz?.1:0}],o);
   a.animate([{translate:`${toPuz?0:-W*.3}px 0`},{translate:`${toPuz?-W*.3:0}px 0`}],o).onfinish=done}
 // A damped spring with no bounce, seeded with the release velocity (px/ms).
-function spring(from,to,v,step,done){let x=from,vel=v*1000,last=performance.now();const k=400,c=2*Math.sqrt(k);
-  const f=t=>{const dt=Math.min(.032,(t-last)/1000);last=t;vel+=(-k*(x-to)-c*vel)*dt;x+=vel*dt;
-    if(Math.abs(x-to)<.5&&Math.abs(vel)<20){step(to);done?.();return}step(x);requestAnimationFrame(f)};requestAnimationFrame(f)}
+function spring(from,to,v,step,done){let x=from,vel=v*1000,last=performance.now(),stop=false;const k=400,c=2*Math.sqrt(k);
+  const f=t=>{if(stop)return;const dt=Math.min(.032,(t-last)/1000);last=t;vel+=(-k*(x-to)-c*vel)*dt;x+=vel*dt;
+    if(Math.abs(x-to)<.5&&Math.abs(vel)<20){step(to);done?.();return}step(x);requestAnimationFrame(f)};requestAnimationFrame(f);return ()=>stop=true}
 // Velocity over the last 100 ms of moves.
 const tracker=()=>{const pts=[];return{add(e,x){pts.push([e.timeStamp,x]);while(pts.length>2&&e.timeStamp-pts[0][0]>100)pts.shift()},v(){const a=pts[0],b=pts.at(-1);return a&&b&&b[0]>a[0]?(b[1]-a[1])/(b[0]-a[0]):0}}};
 // In the home-screen app a swipe from the left edge goes back, following the finger. Safari tabs keep their own edge swipe.
