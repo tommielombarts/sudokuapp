@@ -284,13 +284,14 @@ async function init(){
     await idb('readwrite',s=>{xs.forEach(x=>s.put('json'+JSON.stringify(x.raw),x.id))});
     store.set('sp_idx',xs.map(x=>({id:x.id,src:x.src,added:x.added,m:metaOf(parse(x.raw,x.src))})));
     xs.forEach(x=>{if(x.s)store.set('sp_s_'+x.id,x.s)});localStorage.removeItem('sp_lib')}}
-  catch{$('impmsg').textContent='This browser blocks offline storage, so puzzles can’t be saved.'}
+  catch{say('This browser blocks offline storage, so puzzles can’t be saved.')}
   const S={};Object.keys(localStorage).forEach(k=>{if(k.startsWith('sp_s_'))S[k.slice(5)]=store.get(k,null)});
   lib=store.get('sp_idx',[]).map(x=>({...x,s:S[x.id]||null}));
   route();
 }
 
 // ---- library ----
+const say=t=>document.querySelectorAll('.impmsg').forEach(e=>e.textContent=t);
 function status(x){const s=x.s;if(s?.done)return ['done',`Solved · ${clockText(s.t)}`];
   const f=s?s.v.filter(Boolean).length-x.m.ng:0;
   return ['',f||s?.t?`${f}/${x.m.nf} filled · ${clockText(s.t||0)}`:'Not started']}
@@ -335,18 +336,19 @@ $('pgprev').onclick=()=>goPage(pageAt-1);$('pgnext').onclick=()=>goPage(pageAt+1
 $('pgsel').onchange=e=>goPage(+e.target.value);
 $('seg').onclick=e=>{const k=e.target.closest('[data-sf]')?.dataset.sf;if(!k)return;settings.sf=k;store.set('sp_settings',settings);renderLib()};
 const card=x=>{const [cls,txt]=status(x),num=numOf(x),th=x.th?.sig===sig(x)?x.th:null;
-  return `<li><button class="open" data-o="${x.id}"><svg viewBox="${th?th.vb:'0 0 1 1'}" data-t="${th?'':x.id}" aria-hidden="true">${th?th.h:''}</svg><span><b>${num?num+' · ':''}${esc(x.m.t)}</b>${x.m.a?`<span class="by">by ${esc(x.m.a)}</span>`:''}<span class="tags">${x.m.f.filter(f=>!/×/.test(f)).map(f=>`<i>${esc(f)}</i>`).join('')}</span><span class="st ${cls}">${txt}</span></span></button>${editing?`<span class="edits">${x.s?`<button data-r="${x.id}">Reset</button>`:''}<button class="delb" data-d="${x.id}">Delete</button></span>`:''}</li>`};
+  return `<li><button class="open" data-o="${x.id}"><svg viewBox="${th?th.vb:'0 0 1 1'}" data-t="${th?'':x.id}" aria-hidden="true">${th?th.h:''}</svg><span><b>${num?num+' · ':''}${esc(x.m.t)}</b>${x.m.a?`<span class="by">by ${esc(x.m.a)}</span>`:''}<span class="tags">${x.m.f.filter(f=>!/×/.test(f)).map(f=>`<i>${esc(f)}</i>`).join('')}</span><span class="st ${cls}">${txt}</span></span>${editing?'':'<svg class="chev" viewBox="0 0 9 15" aria-hidden="true"><path d="m1.5 1.5 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'}</button>${editing?`<span class="edits">${x.s?`<button data-r="${x.id}">Reset</button>`:''}<button class="delb" data-d="${x.id}">Delete</button></span>`:''}</li>`};
 $('chips').onclick=e=>{const f=e.target.closest('[data-f]')?.dataset.f;if(!f)return;filters.has(f)?filters.delete(f):filters.add(f);renderLib()};
 $('q').oninput=e=>{query=e.target.value.trim();renderLib()};
-$('next').onclick=()=>{const x=shownList().find(x=>!x.s?.done&&!x.m.f.includes('Needs SudokuPad'));if(x){pushed=true;location.hash=x.id}else $('impmsg').textContent='Every puzzle in this list is solved.'};
+$('next').onclick=()=>{const x=shownList().find(x=>!x.s?.done&&!x.m.f.includes('Needs SudokuPad'));if(x){pushed=true;location.hash=x.id}else say('Every puzzle in this list is solved.')};
 $('list').onclick=e=>{const o=e.target.closest('[data-o]')?.dataset.o,d=e.target.closest('[data-d]')?.dataset.d,r=e.target.closest('[data-r]')?.dataset.r;
   if(o&&!editing){pushed=true;location.hash=o}
   if(r){const x=lib.find(y=>y.id===r);if(x&&confirm(`Clear all progress and the timer for “${x.m.t}”?`)){x.s=null;localStorage.removeItem('sp_s_'+x.id);delete hist[x.id];renderLib()}}
   if(d){const x=lib.find(y=>y.id===d);if(x&&confirm(`Delete “${x.m.t}” and its progress?`)){lib=lib.filter(y=>y.id!==d);saveIdx();localStorage.removeItem('sp_s_'+d);idb('readwrite',s=>s.delete(d));renderLib()}}};
-const impPanel=open=>{$('imppanel').hidden=!open;$('impbtn').setAttribute('aria-expanded',open);$('impbtn').classList.toggle('on',open)};
-$('impbtn').onclick=()=>impPanel($('imppanel').hidden);
+const impPanel=open=>{const d=$('imppanel');if(open&&!d.open){advUI();d.showModal()}else if(!open&&d.open)d.close();$('impbtn').setAttribute('aria-expanded',open)};
+$('impbtn').onclick=()=>impPanel(true);$('impdone').onclick=()=>impPanel(false);
+$('imppanel').onclick=e=>{if(e.target===e.currentTarget)impPanel(false)};$('imppanel').onclose=()=>$('impbtn').setAttribute('aria-expanded',false);
 $('pastebtn').onclick=()=>{impPanel(true);$('links').focus()};
-$('editbtn').onclick=()=>{editing=!editing;$('editbtn').textContent=editing?'Done':'Edit';$('editbtn').classList.toggle('on',editing);$('editbtn').setAttribute('aria-pressed',editing);renderLib()};
+$('editbtn').onclick=()=>{editing=!editing;$('editbtn').textContent=editing?'Done':'Edit';$('editbtn').style.fontWeight=editing?600:'';$('editbtn').setAttribute('aria-pressed',editing);renderLib()};
 // SudokuPad links are kept in one form, so the same puzzle is never added twice: no beta host, no query except the nogrid setting.
 const canon=l=>/^https?:\/\/(beta\.)?sudokupad\.app\//.test(l)?l.replace('://beta.sudokupad.app','://sudokupad.app').replace(/\?(?![^#]*setting-nogrid)[^#]*/,''):l;
 // The Sudoku Adventure list ships with the app; its rows show how much of it is on this device.
@@ -360,9 +362,9 @@ function advUI(){
      :k?`<p>${fmt(k)} of ${fmt(N)} puzzles downloaded.</p><button class="advgo on"${busy?' disabled':''}>Download the other ${fmt(N-k)}</button>`
      :`<p>The full series: ${fmt(N)} puzzles, about ${mb(N)} MB. Download once, then play offline.</p><button class="advgo on"${busy?' disabled':''}>Download all</button>`}
   document.querySelectorAll('.adv').forEach(e=>e.innerHTML=h)}
-$('lv').addEventListener('click',async e=>{if(!e.target.closest('.advgo'))return;try{add((await advLoad()).join('\n'),true)}catch{$('impmsg').textContent='Could not load the Sudoku Adventure list.'}});
+$('lv').addEventListener('click',async e=>{if(!e.target.closest('.advgo'))return;try{add((await advLoad()).join('\n'),true)}catch{say('Could not load the Sudoku Adventure list.')}});
 async function add(text,adv){
-  if(busy)return;const msg=t=>$('impmsg').textContent=t;
+  if(busy)return;const msg=say;
   const have=new Set(lib.map(x=>x.src)),all=[...new Set(text.split(/\s+/).filter(Boolean).map(canon))],todo=all.filter(l=>!have.has(l));
   if(!todo.length)return msg(all.length?'Already in your library.':'');
   busy=true;$('imp').disabled=true;
@@ -375,7 +377,7 @@ async function add(text,adv){
   show();
   try{await Promise.all([work(),work(),work(),work()]);await flush()}catch{bad.push('could not save to this device')}
   busy=false;job=null;$('imp').disabled=false;if(off&&!adv)$('links').value=q.join('\n');renderLib();
-  msg([ok&&`Added ${ok.toLocaleString('en')}.`,todo.length<all.length&&`${all.length-todo.length} already in your library.`,bad.length&&`Failed ${bad.length}: ${[...new Set(bad)].slice(0,3).join('; ')}`,off&&(adv?`Connection lost. Open Import to download the other ${q.length.toLocaleString('en')}.`:`Connection lost with ${q.length} to go. They are back in the box: tap Add links again.`)].filter(Boolean).join(' '));
+  msg([ok&&`Added ${ok.toLocaleString('en')}.`,todo.length<all.length&&`${all.length-todo.length} already in your library.`,bad.length&&`Failed ${bad.length}: ${[...new Set(bad)].slice(0,3).join('; ')}`,off&&(adv?`Connection lost with ${q.length.toLocaleString('en')} still to download.`:`Connection lost with ${q.length} to go. They are back in the box: tap Add links again.`)].filter(Boolean).join(' '));
 }
 $('imp').onclick=()=>{const v=$('links').value;$('links').value='';add(v)};
 $('exp').onclick=async()=>{
@@ -389,8 +391,8 @@ $('rstfile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!
     for(const x of d.lib||[]){const data=d.data?.[x.id]??(x.raw&&'json'+JSON.stringify(x.raw));if(!x.id||ids.has(x.id)||!data)continue;
       add.push([{id:x.id,src:x.src,added:x.added||Date.now(),m:metaOf(parse(rawOf(data),x.src)),s:x.s||null},data])}
     await idb('readwrite',s=>{add.forEach(([x,v])=>s.put(v,x.id))});
-    add.forEach(([x])=>{lib.push(x);if(x.s)store.set('sp_s_'+x.id,x.s)});saveIdx();renderLib();$('impmsg').textContent=`Restored ${plural(add.length,'puzzle')}.`}
-  catch{$('impmsg').textContent='That file is not a library backup.'}};
+    add.forEach(([x])=>{lib.push(x);if(x.s)store.set('sp_s_'+x.id,x.s)});saveIdx();renderLib();say(`Restored ${plural(add.length,'puzzle')}.`)}
+  catch{say('That file is not a library backup.')}};
 
 // ---- views ----
 function showView(v){const a=$('lv'),b=$('pv'),on=v==='puz'?b:a,off=v==='puz'?a:b;if(!off.hidden||on.hidden){off.hidden=true;on.hidden=false;on.classList.remove('enter-r','enter-l');void on.offsetWidth;on.classList.add(v==='puz'?'enter-r':'enter-l');scrollTo(0,0)}}
