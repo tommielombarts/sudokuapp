@@ -202,17 +202,17 @@ function fpuzLayers(q,p,{cells,lk,outs,texts,gcages}){
   const shape=(x,round)=>cells(x.cells).forEach(([r,c])=>{const w=+x.width||.6,h=+x.height||.6,cx=c+.5,cy=r+.5,tr=x.angle?` transform="rotate(${+x.angle} ${cx} ${cy})"`:'';
     o+=round?`<ellipse cx="${cx}" cy="${cy}" rx="${w/2}" ry="${h/2}" style="fill:${col(x.baseC||'none')};stroke:${col(x.outlineC||'#000')}" stroke-width=".03"/>`
       :`<rect x="${cx-w/2}" y="${cy-h/2}" width="${w}" height="${h}"${tr} style="fill:${col(x.baseC||'none')};stroke:${col(x.outlineC||'#000')}" stroke-width=".03"/>`;
-    if(x.value)o+=`<text x="${cx}" y="${cy}" font-size="${Math.min(.4,h*.6)}" text-anchor="middle" dominant-baseline="central" style="fill:${col(x.fontC||'#000')}">${esc(x.value)}</text>`});
+    if(x.value)o+=`<text x="${cx}" y="${cy}" font-size="${Math.min(.4,h*.6)}" text-anchor="middle" dy=".35em" style="fill:${col(x.fontC||'#000')}">${esc(x.value)}</text>`});
   (p.circle||[]).forEach(x=>shape(x,1));(p.rectangle||[]).forEach(x=>shape(x,0));
   (p.difference||[]).forEach(x=>{const cs=cells(x.cells);if(cs.length===2)o+=`<circle cx="${(cs[0][1]+cs[1][1])/2+.5}" cy="${(cs[0][0]+cs[1][0])/2+.5}" r=".13" style="fill:var(--bg)" stroke="currentColor" stroke-width=".03"/>`});
   (p.ratio||[]).forEach(x=>{const cs=cells(x.cells);if(cs.length===2)o+=`<circle cx="${(cs[0][1]+cs[1][1])/2+.5}" cy="${(cs[0][0]+cs[1][0])/2+.5}" r=".13" fill="currentColor" stroke="currentColor" stroke-width=".03"/>`});
   (p.xv||[]).forEach(x=>{const cs=cells(x.cells);if(cs.length<2)return;const X=(cs[0][1]+cs[1][1])/2+.5,Y=(cs[0][0]+cs[1][0])/2+.5;o+=`<rect x="${X-.16}" y="${Y-.17}" width=".32" height=".34" style="fill:var(--bg)"/><text x="${X}" y="${Y+.13}" font-size=".36" font-weight="600" text-anchor="middle" fill="currentColor">${esc(x.value||'')}</text>`});
   (p.quadruple||[]).forEach(x=>{const cs=cells(x.cells);if(cs.length!==4)return;const X=Math.max(...cs.map(c=>c[1])),Y=Math.max(...cs.map(c=>c[0])),v=(x.values||[]).join(' ');
-    o+=`<circle cx="${X}" cy="${Y}" r=".36" style="fill:var(--bg)" stroke="currentColor" stroke-width=".03"/><text x="${X}" y="${Y}" font-size="${v.length>5?.19:.24}" text-anchor="middle" dominant-baseline="central" fill="currentColor">${esc(v)}</text>`});
+    o+=`<circle cx="${X}" cy="${Y}" r=".36" style="fill:var(--bg)" stroke="currentColor" stroke-width=".03"/><text x="${X}" y="${Y}" font-size="${v.length>5?.19:.24}" text-anchor="middle" dy=".35em" fill="currentColor">${esc(v)}</text>`});
   lk.forEach(({at:[r,c],dir,v})=>{const dx=dir.includes('L')?-1:dir.includes('R')?1:0,dy=dir.includes('U')?-1:dir.includes('D')?1:0,x=c+.5,y=r+.5,x2=x+.46*dx,y2=y+.46*dy,a=Math.atan2(dy,dx),k=.12;
     o+=`<text x="${x-.08*dx}" y="${y+.12-.08*dy}" font-size=".34" text-anchor="middle" fill="currentColor">${esc(v)}</text><polyline points="${x+.28*dx},${y+.28*dy} ${x2},${y2}" fill="none" stroke="currentColor" stroke-width=".03"/><polyline points="${num(x2-k*Math.cos(a-.6))},${num(y2-k*Math.sin(a-.6))} ${x2},${y2} ${num(x2-k*Math.cos(a+.6))},${num(y2-k*Math.sin(a+.6))}" fill="none" stroke="currentColor" stroke-width=".03"/>`});
-  outs.forEach(([[r,c],v])=>o+=`<text x="${c+.5}" y="${r+.5}" font-size=".4" text-anchor="middle" dominant-baseline="central" fill="currentColor">${esc(v)}</text>`);
-  texts.forEach(([[r,c],v,sz,fc])=>o+=`<text x="${c+.5}" y="${r+.5}" font-size="${sz*.8}" text-anchor="middle" dominant-baseline="central" style="fill:${col(fc)}">${esc(v)}</text>`);
+  outs.forEach(([[r,c],v])=>o+=`<text x="${c+.5}" y="${r+.5}" font-size=".4" text-anchor="middle" dy=".35em" fill="currentColor">${esc(v)}</text>`);
+  texts.forEach(([[r,c],v,sz,fc])=>o+=`<text x="${c+.5}" y="${r+.5}" font-size="${sz*.8}" text-anchor="middle" dy=".35em" style="fill:${col(fc)}">${esc(v)}</text>`);
   q.u=u?`<g class="ul">${u}</g>`:'';q.o=o;q.labels=labels;
 }
 function sclLayers(q,j,cs,vis,texts){
@@ -226,7 +226,7 @@ function sclLayers(q,j,cs,vis,texts){
     const tr=o.angle?` transform="rotate(${+o.angle} ${c} ${r})"`:'',sty=`fill:${fill};stroke:${stroke}`;
     if((fill!=='none'||stroke!=='none')&&w&&h)s+=`<rect x="${num(c-w/2)}" y="${num(r-h/2)}" width="${w}" height="${h}"${o.rounded?` rx="${num(Math.min(w,h)/2)}"`:''}${tr} style="${sty}" stroke-width="${sw}"/>`;
     if(o.text!=null&&o.text!==''){const fs=px(o.fontSize??16),tw=fs*.32*String(o.text).length;ext(c-tw,r-fs*.5);ext(c+tw,r+fs*.5);const tc=col(o.color||'#000'),ts=o.stroke&&o.stroke!=='none'?`;stroke:${col(o.stroke)};stroke-width:${px(o['stroke-width']??2)};paint-order:stroke`:'';
-      s+=`<text x="${c}" y="${r}" font-size="${fs}" text-anchor="middle" dominant-baseline="central"${tr} style="fill:${tc}${ts}">${esc(o.text)}</text>`}
+      s+=`<text x="${c}" y="${r}" font-size="${fs}" text-anchor="middle" dy=".35em"${tr} style="fill:${tc}${ts}">${esc(o.text)}</text>`}
     return op!=null?`<g opacity="${+op}">${s}</g>`:s};
   let u='',o='';
   (j.underlays||[]).forEach(x=>u+=shape(x));
@@ -240,7 +240,7 @@ function sclLayers(q,j,cs,vis,texts){
   const labels=new Set();
   vis.forEach(cg=>o+=cageSvg(cg.ids.map(i=>[i/C|0,i%C]),C,R,cg.value??'',cg.outlineC,cg.fontC,labels));
   (j.overlays||[]).forEach(x=>o+=shape(x));
-  texts.forEach(([r,c,v])=>o+=`<text x="${c+.5}" y="${r+.5}" font-size=".55" text-anchor="middle" dominant-baseline="central" fill="currentColor">${esc(v)}</text>`);
+  texts.forEach(([r,c,v])=>o+=`<text x="${c+.5}" y="${r+.5}" font-size=".55" text-anchor="middle" dy=".35em" fill="currentColor">${esc(v)}</text>`);
   q.u=u?`<g class="ul">${u}</g>`:'';q.o=o;q.labels=labels;
   const P=.06;q.vb=[num(x0-P),num(y0-P),num(x1-x0+2*P),num(y1-y0+2*P)];
 }
