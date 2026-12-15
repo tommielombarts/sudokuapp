@@ -324,7 +324,7 @@ const onBackdrop=(d,fn)=>{let down=false;d.addEventListener('pointerdown',e=>dow
 onBackdrop($('asheet'),()=>shut($('asheet')));
 // An iOS action sheet with one red action and Cancel; resolves true when the action is chosen.
 function ask(title,action){const d=$('asheet');$('atitle').textContent=title;$('aok').textContent=action;
-  return new Promise(ok=>{let r=false;$('aok').onclick=()=>{r=true;shut(d)};$('ano').onclick=()=>shut(d);d.onclose=()=>ok(r);d.showModal()})}
+  return new Promise(ok=>{let r=false;$('aok').onclick=()=>{r=true;shut(d)};$('ano').onclick=()=>shut(d);d.onclose=()=>ok(r);d.showModal();d.focus()})}
 
 // ---- library ----
 let toastT=0;
@@ -413,7 +413,7 @@ addEventListener('pointerdown',e=>{eat=false;if(openRow&&!e.target.closest('.act
   L.addEventListener('pointerup',end);L.addEventListener('pointercancel',end)}
 const resetLib=async id=>{const x=lib.find(y=>y.id===id);if(x&&await ask(`All progress and the timer for “${x.m.t}” will be cleared.`,'Reset Puzzle')){x.s=null;localStorage.removeItem('sp_s_'+x.id);delete hist[x.id];renderLib()}else if(openRow)slideRow(openRow,0)};
 const delLib=async id=>{const x=lib.find(y=>y.id===id);if(x&&(!filled(x)&&!x.s?.t||await ask(`“${x.m.t}” and its progress will be deleted from this device.`,'Delete Puzzle'))){lib=lib.filter(y=>y.id!==id);saveIdx();localStorage.removeItem('sp_s_'+id);idb('readwrite',s=>s.delete(id));renderLib()}else if(openRow)slideRow(openRow,0)};
-const impPanel=open=>{const d=$('imppanel');if(open&&!d.open){advUI();d.showModal()}else if(!open)shut(d);$('impbtn').setAttribute('aria-expanded',open)};
+const impPanel=open=>{const d=$('imppanel');if(open&&!d.open){advUI();d.showModal();d.focus()}else if(!open)shut(d);$('impbtn').setAttribute('aria-expanded',open)};
 $('impbtn').onclick=()=>impPanel(true);$('impdone').onclick=()=>impPanel(false);
 onBackdrop($('imppanel'),()=>impPanel(false));$('imppanel').onclose=()=>$('impbtn').setAttribute('aria-expanded',false);
 // The sheet follows a finger pulled down by its top bar and closes past a third of its height or on a flick.
@@ -426,7 +426,7 @@ function dragClose(d,close){let g=null;
     spring(y,go?s.h:0,v,x=>d.style.translate=`0 ${x}px`,()=>{if(go){d.close();close()}d.style.translate=''})};
   d.addEventListener('pointerup',end);d.addEventListener('pointercancel',end)}
 dragClose($('imppanel'),()=>impPanel(false));
-const setPanel=open=>{const d=$('setpanel');if(open&&!d.open)d.showModal();else if(!open)shut(d);$('setbtn').setAttribute('aria-expanded',open)};
+const setPanel=open=>{const d=$('setpanel');if(open&&!d.open){d.showModal();d.focus()}else if(!open)shut(d);$('setbtn').setAttribute('aria-expanded',open)};
 $('setbtn').onclick=()=>setPanel(true);$('setdone').onclick=()=>setPanel(false);
 onBackdrop($('setpanel'),()=>setPanel(false));$('setpanel').onclose=()=>$('setbtn').setAttribute('aria-expanded',false);dragClose($('setpanel'),()=>setPanel(false));
 $('pastebtn').onclick=()=>{impPanel(true);$('links').focus()};

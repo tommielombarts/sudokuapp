@@ -27,6 +27,8 @@ button,textarea,input,select{font:inherit;color:inherit}
 button{min-height:44px;border:0;background:var(--fill);border-radius:12px;padding:0 14px;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:scale 150ms ease-out}
 button:active{scale:.97}
 button:disabled{opacity:.4}
+/* Sheets take focus themselves when they open, so no button shows a focus ring until the keyboard is used */
+dialog:focus{outline:none}
 button:focus-visible,textarea:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 button.on{background:var(--acc);color:#fff}
 button.tx{background:none;color:var(--acct);padding:0 8px;font-size:17px}
@@ -184,7 +186,7 @@ input[role=switch]:checked{background:#34c759}input[role=switch]:checked::after{
   <div class="nav"><button id="editbtn" class="tx" aria-pressed="false">Edit</button><span class="ntitle" aria-hidden="true">Sudoku</span><span class="sp"></span><button id="filt" class="ic" aria-label="Filter" aria-expanded="false" hidden><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><circle class="bg" cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path class="fg" d="M7.5 9h9M9.5 12.5h5M11 16h2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button><button id="setbtn" class="ic" aria-label="Settings" aria-expanded="false"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M10.3 3.2h3.4l.5 2.4 1.6.9 2.3-.8 1.7 2.9-1.8 1.6v1.8l1.8 1.6-1.7 2.9-2.3-.8-1.6.9-.5 2.4h-3.4l-.5-2.4-1.6-.9-2.3.8-1.7-2.9 1.8-1.6v-1.8L3.9 8.6l1.7-2.9 2.3.8 1.6-.9z"/><circle cx="12" cy="12" r="3"/></g></svg></button><button id="impbtn" class="ic" aria-label="Import" aria-expanded="false"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M12 4.5v15M4.5 12h15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
     <div id="fmenu" class="pop" role="menu" hidden></div></div>
   <h1 id="h1">Sudoku</h1>
-  <dialog id="imppanel" class="sheet" aria-labelledby="imph"><div class="in">
+  <dialog id="imppanel" class="sheet" aria-labelledby="imph" tabindex="-1" autofocus><div class="in">
     <div class="drag"><div class="grab"></div>
     <div class="shead"><h2 id="imph">Import</h2><button id="impdone" class="tx"><b>Done</b></button></div></div>
     <h3 class="ghead">Sudoku Adventure</h3>
@@ -192,7 +194,7 @@ input[role=switch]:checked{background:#34c759}input[role=switch]:checked::after{
     <h3 class="ghead">Your own links</h3>
     <div class="group"><textarea id="links" placeholder="Paste SudokuPad or f-puzzles links, one per line"></textarea><div class="row"><button id="imp" class="on">Add links</button></div></div>
   </div></dialog>
-  <dialog id="setpanel" class="sheet" aria-labelledby="seth"><div class="in">
+  <dialog id="setpanel" class="sheet" aria-labelledby="seth" tabindex="-1" autofocus><div class="in">
     <div class="drag"><div class="grab"></div>
     <div class="shead"><h2 id="seth">Settings</h2><button id="setdone" class="tx"><b>Done</b></button></div></div>
     <h3 class="ghead">Appearance</h3>
@@ -228,7 +230,7 @@ input[role=switch]:checked{background:#34c759}input[role=switch]:checked::after{
 </section>
 <div id="shade"></div>
 <div id="toast" popover="manual" role="status"></div>
-<dialog id="asheet" class="asheet" aria-labelledby="atitle"><div class="agrp"><p id="atitle"></p><button id="aok"></button></div><button id="ano">Cancel</button></dialog>
+<dialog id="asheet" class="asheet" aria-labelledby="atitle" tabindex="-1" autofocus><div class="agrp"><p id="atitle"></p><button id="aok"></button></div><button id="ano">Cancel</button></dialog>
 <script src="lz-string.min.js"></script>
 <script src="app.js"></script>
 </body></html>
