@@ -168,10 +168,12 @@ const num=x=>Math.round(x*1000)/1000;
 function cageSvg(cs,C,R,v,lineC,fontC,labels){
   const S=new Set(cs.map(([r,c])=>r*C+c)),d=.1;let e='';
   cs.forEach(([r,c])=>{const has=(a,b)=>a>=0&&b>=0&&a<R&&b<C&&S.has(a*C+b);
-    if(!has(r-1,c))e+=`M${c+(has(r,c-1)?0:d)} ${r+d}H${c+1-(has(r,c+1)?0:d)}`;
-    if(!has(r+1,c))e+=`M${c+(has(r,c-1)?0:d)} ${r+1-d}H${c+1-(has(r,c+1)?0:d)}`;
-    if(!has(r,c-1))e+=`M${c+d} ${r+(has(r-1,c)?0:d)}V${r+1-(has(r+1,c)?0:d)}`;
-    if(!has(r,c+1))e+=`M${c+1-d} ${r+(has(r-1,c)?0:d)}V${r+1-(has(r+1,c)?0:d)}`});
+    // An edge ends inset at an outer corner, on the cell side where the cage goes on, and past it at an inner corner.
+    const end=(on,turn)=>on?(turn?-d:0):d;
+    if(!has(r-1,c))e+=`M${c+end(has(r,c-1),has(r-1,c-1))} ${r+d}H${c+1-end(has(r,c+1),has(r-1,c+1))}`;
+    if(!has(r+1,c))e+=`M${c+end(has(r,c-1),has(r+1,c-1))} ${r+1-d}H${c+1-end(has(r,c+1),has(r+1,c+1))}`;
+    if(!has(r,c-1))e+=`M${c+d} ${r+end(has(r-1,c),has(r-1,c-1))}V${r+1-end(has(r+1,c),has(r+1,c-1))}`;
+    if(!has(r,c+1))e+=`M${c+1-d} ${r+end(has(r-1,c),has(r-1,c+1))}V${r+1-end(has(r+1,c),has(r+1,c+1))}`});
   let h=`<path d="${e}" fill="none" style="stroke:${col(lineC||'#000')}" stroke-width=".025" stroke-dasharray=".08 .06"/>`;
   if(v!==''&&v!=null&&cs.length){const [r,c]=cs.slice().sort((a,b)=>a[0]-b[0]||a[1]-b[1])[0];labels.add(r*C+c);
     h+=`<rect x="${c+.04}" y="${r+.04}" width="${.08+.11*String(v).length}" height=".24" style="fill:var(--bg)"/><text x="${c+.07}" y="${r+.24}" font-size=".2" style="fill:${col(fontC||'#000')}">${esc(v)}</text>`}
