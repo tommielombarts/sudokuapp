@@ -323,17 +323,20 @@ async function thumb(el){const x=lib.find(y=>y.id===el.dataset.t);if(!x)return;
   el.dataset.t='';el.setAttribute('viewBox',x.th.vb);el.innerHTML=x.th.h}
 function renderLib(){
   const B=baseList(),n={all:B.length,todo:B.filter(SF.todo).length,done:B.filter(SF.done).length},sf=SF[settings.sf]?settings.sf:'all';
-  $('seg').hidden=lib.length<2;
-  $('seg').innerHTML=[['all','All'],['todo','Unsolved'],['done','Solved']].map(([k,l])=>`<button data-sf="${k}" class="${sf===k?'on':''}" aria-pressed="${sf===k}">${l}<small>${n[k]}</small></button>`).join('');
   const all={};lib.forEach(x=>x.m.f.forEach(f=>all[f]=(all[f]||0)+1));
   [...filters].forEach(f=>{if(!all[f])filters.delete(f)});
   const keys=Object.keys(all).sort((a,b)=>(/×/.test(b)-/×/.test(a))||all[b]-all[a]||a.localeCompare(b));
-  $('chips').hidden=keys.length<2;$('tools').hidden=lib.length<2;
-  $('chips').innerHTML=keys.map(f=>`<button data-f="${esc(f)}" class="${filters.has(f)?'on':''}" aria-pressed="${filters.has(f)}">${esc(f)}<small>${all[f]}</small></button>`).join('');
+  const item=(attr,on,label,k,role)=>`<button ${attr} role="${role}" aria-checked="${on}"><svg class="ck" viewBox="0 0 16 16" aria-hidden="true"><path d="m2.5 8.5 3.5 3.5 7.5-8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>${label}</span><small>${k}</small></button>`;
+  $('fmenu').innerHTML='<div class="fh">Show</div>'+[['all','All puzzles'],['todo','Unsolved'],['done','Solved']].map(([k,l])=>item(`data-sf="${k}"`,sf===k,l,n[k],'menuitemradio')).join('')
+    +(keys.length>1?'<div class="fh">Badges</div>'+keys.map(f=>item(`data-f="${esc(f)}"`,filters.has(f),esc(f),all[f],'menuitemcheckbox')).join(''):'');
+  const act=sf!=='all'||filters.size>0;$('filt').hidden=$('tools').hidden=lib.length<2;$('filt').classList.toggle('act',act);
+  $('fsum').hidden=!act;$('fsumt').textContent=[{todo:'Unsolved',done:'Solved'}[sf],...filters].filter(Boolean).join(' · ');
+  const nx=upNext();$('conth').hidden=$('contl').hidden=!nx||!!query||act;
+  if(nx){$('conth').textContent=nx.id===settings.last?'Continue':'Up Next';$('contl').innerHTML=card(nx)}
   const P=pagesOf(shownList()),i=Math.max(0,P.findIndex(p=>p.key===settings.pg)),pg=P[i];pages=P;pageAt=i;io.disconnect();
   $('welcome').hidden=lib.length>0&&!job?.adv;advUI();
   $('list').innerHTML=pg?pg.items.map(card).join(''):lib.length?`<li class="empty">${sf==='done'&&!query&&!filters.size?'No solved puzzles yet.':'No puzzles match.'}</li>`:'';
-  $('list').querySelectorAll('svg[data-t]:not([data-t=""])').forEach(el=>io.observe(el));
+  $('lv').querySelectorAll('.list svg[data-t]:not([data-t=""])').forEach(el=>io.observe(el));
   $('pager').hidden=P.length<2;
   $('pgsel').innerHTML=P.map((p,k)=>`<option value="${k}"${k===i?' selected':''}>${p.label} (${p.items.length})</option>`).join('');
   $('pgprev').disabled=i===0;$('pgnext').disabled=i===P.length-1;
@@ -341,10 +344,19 @@ function renderLib(){
 }
 let pages=[],pageAt=0;
 {const lv=$('lv'),nav=lv.querySelector('.nav'),h=$('h1');lv.addEventListener('scroll',()=>nav.classList.toggle('solid',lv.scrollTop>h.offsetTop+h.offsetHeight-nav.offsetHeight),{passive:true})}
-const goPage=(k,top)=>{if(!pages[k])return;settings.pg=pages[k].key;store.set('sp_settings',settings);renderLib();if(top)$('seg').scrollIntoView({block:'start'})};
+const goPage=(k,top)=>{if(!pages[k])return;settings.pg=pages[k].key;store.set('sp_settings',settings);renderLib();if(top)$('tools').scrollIntoView({block:'start'})};
 $('pgprev').onclick=()=>goPage(pageAt-1);$('pgnext').onclick=()=>goPage(pageAt+1);$('pgbot').onclick=()=>goPage(pageAt+1,true);
 $('pgsel').onchange=e=>goPage(+e.target.value);
-$('seg').onclick=e=>{const k=e.target.closest('[data-sf]')?.dataset.sf;if(!k)return;settings.sf=k;store.set('sp_settings',settings);renderLib()};
+// The puzzle last opened while unsolved, else the first started one, else the first unsolved one this app can play.
+const upNext=()=>{const l=lib.find(x=>x.id===settings.last);if(l&&!l.s?.done)return l;const xs=baseOrder().filter(x=>!x.s?.done&&!x.m.f.includes('Needs SudokuPad'));return xs.find(x=>x.s?.started)||xs[0]};
+const baseOrder=()=>lib.slice().sort((a,b)=>(numOf(a)??1e9)-(numOf(b)??1e9)||a.added-b.added);
+const fmenu=on=>{$('fmenu').hidden=!on;$('filt').setAttribute('aria-expanded',on)};
+$('filt').onclick=()=>fmenu($('fmenu').hidden);
+addEventListener('pointerdown',e=>{if(!$('fmenu').hidden&&!e.target.closest('#fmenu,#filt'))fmenu(false)});
+$('fmenu').onclick=e=>{const b=e.target.closest('button');if(!b)return;const {sf,f}=b.dataset;
+  if(sf){settings.sf=sf;store.set('sp_settings',settings)}else filters.has(f)?filters.delete(f):filters.add(f);renderLib()};
+$('fclear').onclick=()=>{settings.sf='all';store.set('sp_settings',settings);filters.clear();renderLib()};
+$('contl').onclick=e=>{const o=e.target.closest('[data-o]')?.dataset.o;if(o){pushed=true;location.hash=o}};
 // A row: title, then setter and badges in grey; a green tick when solved or the filled count when started.
 const TICK='<svg class="tick" viewBox="0 0 20 20" aria-label="Solved"><path d="m4.5 10.5 3.6 3.6 7.4-8.2" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const CHEV='<svg class="chev" viewBox="0 0 8 14" aria-hidden="true"><path d="m1.5 1.5 5 5.5-5 5.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -353,9 +365,7 @@ const editBtns=x=>`<span class="edits">${x.s?`<button data-r="${x.id}">Reset</bu
 const card=x=>{const num=numOf(x),th=x.th?.sig===sig(x)?x.th:null,f=x.m.f.filter(f=>!/×/.test(f)).sort((a,b)=>(b==='Needs SudokuPad')-(a==='Needs SudokuPad'));
   const sub=[x.m.a,...f].filter(Boolean).map(esc).join(' · ');
   return `<li><button class="open" data-o="${x.id}"><svg viewBox="${th?th.vb:'0 0 1 1'}" data-t="${th?'':x.id}" aria-hidden="true">${th?th.h:''}</svg><span><b>${num?num+' · ':''}${esc(x.m.t)}</b>${sub?`<span class="sub">${sub}</span>`:''}</span>${trail(x)}${editing?'':CHEV}</button>${editing?editBtns(x):''}</li>`};
-$('chips').onclick=e=>{const f=e.target.closest('[data-f]')?.dataset.f;if(!f)return;filters.has(f)?filters.delete(f):filters.add(f);renderLib()};
 $('q').oninput=e=>{query=e.target.value.trim();renderLib()};
-$('next').onclick=()=>{const x=shownList().find(x=>!x.s?.done&&!x.m.f.includes('Needs SudokuPad'));if(x){pushed=true;location.hash=x.id}else say('Every puzzle in this list is solved.')};
 $('list').onclick=e=>{const o=e.target.closest('[data-o]')?.dataset.o,d=e.target.closest('[data-d]')?.dataset.d,r=e.target.closest('[data-r]')?.dataset.r;
   if(o&&!editing){pushed=true;location.hash=o}
   if(r)resetLib(r);if(d)delLib(d)};
@@ -464,7 +474,7 @@ addEventListener('hashchange',route);
 const back=()=>{if(pushed){pushed=false;history.back()}else location.replace('#')};
 
 function openPuzzle(x){
-  const N=x.p.R*x.p.C;cur=x;st=x.s||fresh(N);if(!st.cr||st.v.length!==N)st=fresh(N);
+  const N=x.p.R*x.p.C;cur=x;if(settings.last!==x.id){settings.last=x.id;store.set('sp_settings',settings)}st=x.s||fresh(N);if(!st.cr||st.v.length!==N)st=fresh(N);
   hist[x.id]=hist[x.id]||{u:[],r:[]};sel=new Set();wonFlash=false;live();
   const num=numOf(x);$('ttl').textContent=(num?num+' · ':'')+x.p.title;$('by').textContent=x.p.author?'by '+x.p.author:'';
   $('ctitle').textContent=$('ttl').textContent;$('cby').textContent=$('by').textContent;
