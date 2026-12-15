@@ -166,6 +166,7 @@ input[role=switch]:checked{background:#34c759}input[role=switch]:checked::after{
 #won{position:absolute;inset:auto -6px -6px;background:color-mix(in srgb,var(--card2) 94%,transparent);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-radius:14px;box-shadow:0 8px 30px rgba(0,0,0,.18);padding:20px 16px 12px;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;animation:cardin 220ms ease-out;transform-origin:bottom center}
 #won svg{color:var(--ok)}#won h2{margin:2px 0 0;font-size:24px}#won p{margin:0 0 8px;color:var(--mute);font-size:15px;font-variant-numeric:tabular-nums}
 #won .row{width:100%;margin:0}#won .link{min-height:40px}
+#card .ctags{display:flex;flex-wrap:wrap;gap:5px;margin-top:-2px}.ctags:empty{display:none}.ctags i{font-style:normal;font-size:13px;line-height:20px;padding:0 7px;border-radius:6px;background:var(--fill);color:var(--mute)}.ctags i.need{color:var(--acct)}
 #card .row{margin:0}#card a{color:var(--acct);font-size:15px;align-self:center;text-decoration:none}
 #msg{min-height:22px;margin:6px 0 2px;font-size:15px;text-align:center}
 #msg.done{color:var(--ok);font-weight:600}#msg.warn{color:var(--acct)}
@@ -221,7 +222,7 @@ input[role=switch]:checked{background:#34c759}input[role=switch]:checked::after{
     <div id="menu" class="pop" role="menu" hidden><label class="sw"><span>Mark rule conflicts</span><input type="checkbox" id="live" role="switch"></label><label class="sw" id="wrongrow"><span>Mark wrong digits<small id="wrongnote" hidden>This puzzle has no solution</small></span><input type="checkbox" id="wrong" role="switch"></label><label class="sw"><span>Clear pencil marks automatically</span><input type="checkbox" id="auto" role="switch"></label><button id="mreset" class="delb">Reset puzzle</button></div></div>
   <div class="phead"><b id="ttl"></b><span id="by"></span></div>
   <div class="bw"><svg id="board"></svg>
-    <div id="card" hidden><h2>Rules</h2><p id="rulestxt"></p><p id="needtxt" hidden></p>
+    <div id="card" hidden><h2>Rules</h2><div id="ctags" class="ctags"></div><p id="rulestxt"></p><p id="needtxt" hidden></p>
       <div class="row"><button id="start" class="on">Start</button></div><a id="splink" target="_blank" rel="noopener">Open in SudokuPad</a></div>
     <div id="won" hidden><svg viewBox="0 0 44 44" width="44" height="44" aria-hidden="true"><circle cx="22" cy="22" r="22" fill="currentColor"/><path d="m13 22.5 6.5 6.5L31.5 16" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg><h2>Solved</h2><p id="wontime"></p><div class="row"><button id="wonlib">Library</button><button id="wonnext" class="on">Next puzzle</button></div><button id="wonview" class="link">View the grid</button></div>
   </div>
