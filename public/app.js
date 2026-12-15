@@ -550,10 +550,12 @@ const ICONS={digit:T(12,16.6,'5',12,600),corner:T(7.4,9.6,'1')+T(16.6,9.6,'2')+T
 const icon=k=>`<svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true">${ICONS[k]}<rect x="3.5" y="3.5" width="17" height="17" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>`;
 function renderModes(){
   $('modes').innerHTML=MODES.map(([k,l])=>`<button data-m="${k}" class="${mode===k?'on':''}" aria-label="${l}" title="${l}">${icon(k)}</button>`).join('');
-  const dk=d=>mode==='colour'?`<button data-k="${d}" class="sw" style="--c:${COLS[d]}" aria-label="Colour ${d}"><i></i></button>`:`<button data-k="${d}">${d}</button>`;
+  // Colour mode shows eight colours and No colour, a slice that means "or something else".
+  const NOCOL='<button data-k="x" class="sw nocol" aria-label="No colour" title="No colour: this cell may also be another colour"><i></i></button>';
+  const dk=d=>mode==='colour'?d===9?NOCOL:`<button data-k="${d}" class="sw" style="--c:${COLS[d]}" aria-label="Colour ${d}"><i></i></button>`:`<button data-k="${d}">${d}</button>`;
   const side=['<button data-k="del" class="side" aria-label="Erase" title="Erase"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 5H20a1.5 1.5 0 0 1 1.5 1.5v11A1.5 1.5 0 0 1 20 19H8.5L2.5 12z"/><path d="m11.5 9.5 5 5m0-5-5 5"/></g></svg></button>',`<button data-a="undo" class="side" aria-label="Undo" title="Undo">${arrow('')}</button>`,`<button data-a="redo" class="side" aria-label="Redo" title="Redo">${arrow(' style="scale:-1 1"')}</button>`];
-  // The side column takes one extra key on top, so the board keeps its size: No colour in colour mode, 0 for puzzles that use it.
-  const extra=mode==='colour'?'<button data-k="x" class="sw nocol" aria-label="No colour" title="No colour: this cell may also be another colour"><i></i></button>':cur?.p.zero?'<button data-k="0">0</button>':'';
+  // Puzzles that use the digit 0 get a 0 key on top of the side column, so the board keeps its size.
+  const extra=mode!=='colour'&&cur?.p.zero?'<button data-k="0">0</button>':'';
   $('pad').innerHTML=`<div class="keys">${[1,2,3,4,5,6,7,8,9].map(dk).join('')}</div><div class="sidec${extra?' four':''}">${extra}${side.join('')}</div>`;
 }
 const setMode=m=>{mode=m;renderModes()};
@@ -594,6 +596,7 @@ function apply(d){
 }
 function key(k){
   if(!cur)return;
+  if(mode==='colour'&&k==='9')k='x';
   if(/^[1-9]$/.test(k))return apply(+k);
   if(k==='0'&&cur.p.zero&&mode!=='colour')return apply(10);
   if(k==='x'&&mode==='colour')return apply('x');
@@ -668,8 +671,7 @@ sv.addEventListener('pointerdown',e=>{if(!cur)return;const i=cellAt(e);if(i===nu
 sv.addEventListener('pointermove',e=>{if(!drag)return;const i=cellAt(e);if(i!==null&&sel.has(i)!==adding){adding?sel.add(i):sel.delete(i);draw()}});
 addEventListener('pointerup',()=>drag=false);addEventListener('pointercancel',()=>drag=false);
 addEventListener('keydown',e=>{if(e.target.tagName==='TEXTAREA'||e.target.tagName==='INPUT'||!cur||$('pv').hidden)return;
-  if(/^[1-9]$/.test(e.key)){apply(+e.key);e.preventDefault()}
-  else if(e.key==='0'){key('0');e.preventDefault()}
+  if(/^[0-9]$/.test(e.key)){key(e.key);e.preventDefault()}
   else if(e.key==='Backspace'||e.key==='Delete')key('del');
   else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){key(e.shiftKey?'redo':'undo');e.preventDefault()}
   else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='y'){key('redo');e.preventDefault()}
