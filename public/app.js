@@ -315,8 +315,8 @@ function kcAuto(){if(!kcOpen||!sel.size)return;
   el.addEventListener('touchstart',e=>{if(document.activeElement!==el)e.preventDefault()},{passive:false});
   el.addEventListener('pointerdown',e=>{if(document.activeElement===el)return;e.preventDefault();tap=false;g={id:e.pointerId,y:e.clientY,v:+el.value||0,moved:false};el.setPointerCapture(e.pointerId)});
   el.addEventListener('pointermove',e=>{if(!g||e.pointerId!==g.id)return;const d=Math.trunc((g.y-e.clientY)/10);if(!d&&!g.moved)return;
-    g.moved=true;el.classList.add('drag');const v=String(Math.min(max(),Math.max(1,g.v+d)));if(v!==el.value){el.value=v;kcCage=null;kcRender()}});
-  const end=e=>{if(!g||e.pointerId!==g.id)return;tap=!g.moved&&e.type==='pointerup';g=null;el.classList.remove('drag');if(tap){el.focus();el.select()}};
+    g.moved=true;el.classList.add('stepping');const v=String(Math.min(max(),Math.max(1,g.v+d)));if(v!==el.value){el.value=v;kcCage=null;kcRender()}});
+  const end=e=>{if(!g||e.pointerId!==g.id)return;tap=!g.moved&&e.type==='pointerup';g=null;el.classList.remove('stepping');if(tap){el.focus();el.select()}};
   el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end);
   el.addEventListener('touchend',()=>{if(tap){tap=false;el.focus();el.select()}})});
 
