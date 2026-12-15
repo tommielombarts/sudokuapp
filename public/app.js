@@ -336,8 +336,8 @@ $('setbtn').onclick=()=>panel('setbtn','setpanel');
 $('editbtn').onclick=()=>{editing=!editing;$('editbtn').textContent=editing?'Done':'Edit';$('editbtn').classList.toggle('on',editing);$('editbtn').setAttribute('aria-pressed',editing);renderLib()};
 $('live').checked=!!settings.live;
 $('live').onchange=e=>{settings.live=e.target.checked;store.set('sp_settings',settings)};
-// Links are kept in one form, so the same puzzle is never added twice: no beta host, no query except SudokuPad's nogrid setting.
-const canon=l=>l.replace('://beta.sudokupad.app','://sudokupad.app').replace(/\?(?![^#]*setting-nogrid)[^#]*/,'');
+// SudokuPad links are kept in one form, so the same puzzle is never added twice: no beta host, no query except the nogrid setting.
+const canon=l=>/^https?:\/\/(beta\.)?sudokupad\.app\//.test(l)?l.replace('://beta.sudokupad.app','://sudokupad.app').replace(/\?(?![^#]*setting-nogrid)[^#]*/,''):l;
 let busy=false;
 async function add(text){
   if(busy)return;const msg=t=>$('impmsg').textContent=t;
