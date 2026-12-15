@@ -59,6 +59,7 @@ function finish(p,rules,feats,need){
   const sz=`${r1-r0+1}×${c1-c0+1}`;
   const G={};p.reg.forEach((g,i)=>{if(g==null)return;const r=i/p.C|0,c=i%p.C,x=G[g]=G[g]||{n:0,r0:r,r1:r,c0:c,c1:c};x.n++;x.r0=Math.min(x.r0,r);x.r1=Math.max(x.r1,r);x.c0=Math.min(x.c0,c);x.c1=Math.max(x.c1,c)});
   if(Object.values(G).some(x=>x.n!==(x.r1-x.r0+1)*(x.c1-x.c0+1)))feats.add('Irregular');
+  if(p.zero)feats.add('Digit 0');
   if(need)feats.add('Needs SudokuPad');
   p.rules=rules;p.need=need||'';p.feats=[sz,...[...feats].filter(f=>!/×/.test(f))];
   return p;
