@@ -157,6 +157,10 @@ input[role=switch]:checked{background:#34c759}input[role=switch]:checked::after{
 #menu .seg button{display:block;min-height:30px;padding:0 4px;border-radius:7px;text-align:center;font-size:14px}#menu .seg .on{background:var(--seg)}#menu .seg button+button{border:0}#menu .tset{padding:10px 12px 12px}#menu .tset span{display:block;font-size:13px;color:var(--mute);margin:0 4px 6px}
 /* Entered digits and marks get a thin outline in the background colour, so they stay readable over lines and shading */
 #board .ud,#board .um{paint-order:stroke;stroke:var(--bg);stroke-linejoin:round}#board .ud{stroke-width:.06}#board .um{stroke-width:.035}
+/* The solved card rises over the board after the green sweep */
+#won{position:absolute;inset:auto -6px -6px;background:color-mix(in srgb,var(--card2) 94%,transparent);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-radius:14px;box-shadow:0 8px 30px rgba(0,0,0,.18);padding:20px 16px 12px;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;animation:cardin 220ms ease-out;transform-origin:bottom center}
+#won svg{color:var(--ok)}#won h2{margin:2px 0 0;font-size:24px}#won p{margin:0 0 8px;color:var(--mute);font-size:15px;font-variant-numeric:tabular-nums}
+#won .row{width:100%;margin:0}#won .link{min-height:40px}
 #card .row{margin:0}#card a{color:var(--acct);font-size:15px;align-self:center;text-decoration:none}
 #msg{min-height:22px;margin:6px 0 2px;font-size:15px;text-align:center}
 #msg.done{color:var(--ok);font-weight:600}#msg.warn{color:var(--acct)}
@@ -174,7 +178,7 @@ input[role=switch]:checked{background:#34c759}input[role=switch]:checked::after{
 .pad .nocol i{width:22px;height:22px;background:linear-gradient(135deg,transparent calc(50% - 1px),var(--bad) calc(50% - 1px) calc(50% + 1px),transparent calc(50% + 1px)),var(--bg);border:1.5px solid var(--mute)}
 .won{animation:won 900ms ease-out both}
 @keyframes won{0%{opacity:0}35%{opacity:.55}100%{opacity:0}}
-@media (prefers-reduced-motion:reduce){#card,.pop,.sheet,.sheet::backdrop,.asheet,.asheet::backdrop,.won{animation:none!important}}
+@media (prefers-reduced-motion:reduce){#card,#won,.pop,.sheet,.sheet::backdrop,.asheet,.asheet::backdrop,.won{animation:none!important}}
 </style></head><body>
 <section id="lv" class="view">
   <div class="nav"><button id="editbtn" class="tx" aria-pressed="false">Edit</button><span class="ntitle" aria-hidden="true">Sudoku</span><span class="sp"></span><button id="filt" class="ic" aria-label="Filter" aria-expanded="false" hidden><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><circle class="bg" cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path class="ln" d="M7.5 9h9M9.5 12.5h5M11 16h2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button><button id="impbtn" class="ic" aria-label="Import" aria-expanded="false"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M12 4.5v15M4.5 12h15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
@@ -210,6 +214,7 @@ input[role=switch]:checked{background:#34c759}input[role=switch]:checked::after{
   <div class="bw"><svg id="board"></svg>
     <div id="card" hidden><h2>Rules</h2><p id="rulestxt"></p><p id="needtxt" hidden></p>
       <div class="row"><button id="start" class="on">Start</button><button id="reset">Reset</button></div><a id="splink" target="_blank" rel="noopener">Open in SudokuPad</a></div>
+    <div id="won" hidden><svg viewBox="0 0 44 44" width="44" height="44" aria-hidden="true"><circle cx="22" cy="22" r="22" fill="currentColor"/><path d="m13 22.5 6.5 6.5L31.5 16" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg><h2>Solved</h2><p id="wontime"></p><div class="row"><button id="wonlib">Library</button><button id="wonnext" class="on">Next puzzle</button></div><button id="wonview" class="link">View the grid</button></div>
   </div>
   <div class="ctl">
     <div id="msg"></div>

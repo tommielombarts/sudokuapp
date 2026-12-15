@@ -521,12 +521,12 @@ function openPuzzle(x){
   $('rulestxt').textContent=x.p.rules||'Normal sudoku rules apply.';
   $('needtxt').hidden=!x.p.need;$('needtxt').textContent=x.p.need?`This puzzle needs ${x.p.need}, which this app can’t do yet. Open it in SudokuPad to play it fully.`:'';
   const link=/^https?:/.test(x.src||'')?x.src:'';$('splink').hidden=!link;if(link)$('splink').href=link;
-  menu(false);setMsg();showCard(!st.started);renderModes();showClock();draw();showView('puz');
+  menu(false);showWon(false);setMsg();showCard(!st.started);renderModes();showClock();draw();showView('puz');
 }
 function showCard(on){$('card').hidden=!on;$('info').classList.toggle('on',on);$('start').textContent=st.started?'Continue':'Start';$('reset').hidden=!st.started}
 const start=()=>{st.started=true;save();showCard(false)};
 const reset=async()=>{if(!await ask('All digits, marks, colours and the timer for this puzzle will be cleared.','Reset Puzzle'))return;
-  pushUndo();st=fresh(cur.p.R*cur.p.C);st.started=true;bad.clear();save();setMsg();showClock();draw();showCard(false)};
+  showWon(false);pushUndo();st=fresh(cur.p.R*cur.p.C);st.started=true;bad.clear();save();setMsg();showClock();draw();showCard(false)};
 function setMsg(t,cls=''){const m=$('msg');
   if(t===undefined){if(st.done){t=`Solved in ${clockText(st.t)}`;cls='done'}else if(cur.p.unsupported.length){t='Not drawn yet: '+cur.p.unsupported.join(', ');cls='warn'}else t=''}
   m.textContent=t;m.className=cls}
@@ -554,7 +554,7 @@ function renderModes(){
 }
 const setMode=m=>{mode=m;renderModes()};
 // Buttons act on pointerup: after a drag on the board (touch-action:none) Chromium drops the next tap's click.
-function press(b){const d=b.dataset;if(d.m)setMode(d.m);else if(d.k)key(d.k);else if(d.a)key(d.a);else if(b.id==='back')back();else if(b.id==='info')key('rules');else if(b.id==='start')start();else if(b.id==='reset')reset();else if(b.id==='more')menu($('menu').hidden);else if(b.id==='mreset'){menu(false);reset()}}
+function press(b){const d=b.dataset;if(d.m)setMode(d.m);else if(d.k)key(d.k);else if(d.a)key(d.a);else if(b.id==='back')back();else if(b.id==='info')key('rules');else if(b.id==='start')start();else if(b.id==='reset')reset();else if(b.id==='more')menu($('menu').hidden);else if(b.id==='mreset'){menu(false);reset()}else if(b.id==='wonview')showWon(false);else if(b.id==='wonlib'){showWon(false);back()}else if(b.id==='wonnext'){showWon(false);location.replace('#'+b.dataset.id)}}
 const menu=on=>{if(on)$('wrongrow').hidden=!cur?.p.solution;$('menu').hidden=!on;$('more').setAttribute('aria-expanded',on);$('more').classList.toggle('on',on)};
 // Three switches for all puzzles: rule conflicts, digits that differ from the solution, and removing pencil marks a placed digit rules out (on unless switched off).
 $('live').checked=!!settings.live;$('wrong').checked=!!settings.wrong;$('auto').checked=settings.auto!==false;
@@ -635,9 +635,11 @@ function checks(p,v,use=k=>!p.off?.includes(k)){
 }
 const conflicts=()=>checks(cur.p,st.v);
 const wrongCount=()=>{const s=cur.p.solution;return s?st.v.filter((x,i)=>x&&s[i]&&x!==s[i]).length:0};
+// After a solve: the time, the next puzzle to play and a way back to the grid.
+function showWon(on){const w=$('won');w.hidden=!on;if(!on)return;$('wontime').textContent=`in ${clockText(st.t)}`;const n=upNext();$('wonnext').hidden=!n||n===cur;$('wonnext').dataset.id=n?.id||''}
 function autoSolve(){
   if(st.done||!complete()||conflicts().size||wrongCount())return;
-  st.done=true;save();wonFlash=true;setTimeout(()=>{wonFlash=false},1200);
+  st.done=true;save();wonFlash=true;const x=cur;setTimeout(()=>{wonFlash=false;if(cur===x&&st.done)showWon(true)},1200);
   if(navigator.vibrate)navigator.vibrate(30);
 }
 function check(){
