@@ -105,6 +105,7 @@ function norm(p){
   const P=outside?1:.05;
   const q={fmt:'fpuz',R:n,C,n,given,reg,play:Array(N).fill(true),title:p.title||meta.title||'Untitled',author:p.author||meta.author||'',
     vb:[-P,-P,n+2*P,n+2*P],solution:S.sol,cages,chk,
+    sums:[...cages,...gcages.map(o=>({c:cells(o.cells),v:o.value}))].filter(o=>/^\d+$/.test(String(o.v??''))).map(o=>({c:o.c.filter(inG).map(id),v:+o.v})),
     groups:[...(NOROWCOL.test(rulesN)?[]:[...rows,...cols]),...(NOREG.test(rulesN)?[]:Object.values(R).filter(g=>g.length===n)),...chk.killer.map(o=>o.c)],
     unsupported:Object.keys(p).filter(k=>!known.includes(k)&&p[k]&&(!Array.isArray(p[k])||p[k].length))};
   fpuzLayers(q,p,{cells,lk,outs,texts,gcages});
@@ -131,7 +132,7 @@ function normScl(j,src=''){
   else if(!meta.norowcol&&!NOROWCOL.test(rulesN))for(let k=0;k<Math.max(R,C);k++){const a=[],b=[];for(let x=0;x<Math.max(R,C);x++){if(k<R&&x<C&&inRC(k*C+x))a.push(k*C+x);if(x<R&&k<C&&inRC(x*C+k))b.push(x*C+k)}a.length>1&&groups.push(a);b.length>1&&groups.push(b)}
   const vis=cages.filter(c=>!c.hidden&&!c.type&&c.ids.length);
   const chk={killer:vis.filter(c=>/^\d+$/.test(String(c.value??''))).map(c=>({c:c.ids,v:+c.value})),king:!!meta.antiking,knight:!!meta.antiknight};
-  const q={fmt:'scl',R,C,given,reg,play,groups,chk,title:meta.title||'Untitled',author:meta.author||'',solution:S.sol,cages:[],unsupported:[],nogrid:/setting-nogrid=(1|true)/.test(src)};
+  const q={fmt:'scl',R,C,given,reg,play,groups,chk,sums:chk.killer,title:meta.title||'Untitled',author:meta.author||'',solution:S.sol,cages:[],unsupported:[],nogrid:/setting-nogrid=(1|true)/.test(src)};
   sclLayers(q,j,cs,vis,texts);
   const fog=(j.triggereffect||[]).length||(j.foglight||[]).length;
   q.zero=!!S.zero;return finish(q,String(meta.rules||''),new Set(),fog?'fog of war':'');
@@ -289,7 +290,7 @@ function fadeKeys(){
 
 // ---- killer calculator ----
 // A card over the keypad lists every set of different digits with the given sum and size. A tap fades a set; fades are
-// kept per sum and size with the puzzle's progress. Selecting cells inside one killer cage fills in its sum and size.
+// kept per sum and size with the puzzle's progress. Selecting cells inside one numbered cage fills in its sum and size.
 let kcOpen=false,kcCage=null;
 const kcDigits=()=>{const p=cur.p,s=p.solution;if(s&&s.some(Boolean))return [...new Set(s.filter(Boolean).map(x=>x%10))].sort((a,b)=>a-b);
   const m=Math.min(9,Math.max(p.R,p.C));return [...(p.zero?[0]:[]),...Array.from({length:m},(_,i)=>i+1)]};
@@ -304,8 +305,8 @@ function kcRender(){if(!kcOpen)return;const sum=+$('ksum').value,n=+$('kn').valu
   l.innerHTML=cs.length?cs.map(c=>`<button data-kc="${c}" class="${x.includes(c)?'x':''}" aria-pressed="${x.includes(c)}">${c}</button>`).join(''):'<p>No combinations.</p>'}
 function kcToggle(c){const k=$('ksum').value+'/'+$('kn').value,kx=st.kx=st.kx||{},x=kx[k]=kx[k]||[];
   x.includes(c)?x.splice(x.indexOf(c),1):x.push(c);if(!x.length)delete kx[k];save();kcRender()}
-function kcAuto(){if(!kcOpen||!sel.size||cur.p.off?.includes('killer'))return;
-  const cg=(cur.p.chk.killer||[]).find(o=>[...sel].every(i=>o.c.includes(i)));if(!cg||cg===kcCage)return;kcCage=cg;
+function kcAuto(){if(!kcOpen||!sel.size)return;
+  const cg=(cur.p.sums||[]).find(o=>[...sel].every(i=>o.c.includes(i)));if(!cg||cg===kcCage)return;kcCage=cg;
   $('ksum').value=cg.v;$('kn').value=cg.c.length;kcRender()}
 ['ksum','kn'].forEach(k=>$(k).addEventListener('input',e=>{e.target.value=e.target.value.replace(/\D/g,'');kcCage=null;kcRender()}));
 
