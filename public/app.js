@@ -276,7 +276,7 @@ function svg(p,s,o={}){
 }
 function draw(){
   if(!cur)return;const {vb,h}=svg(cur.p,st,{sel,bad,won:wonFlash});
-  const b=$('board'),[,,w,hh]=cur.p.vb;b.setAttribute('viewBox',vb);b.innerHTML=h;b.style.aspectRatio=`${w}/${hh}`;b.parentNode.style.setProperty('--ar',w/hh);fadeKeys();
+  const b=$('board'),[,,w,hh]=cur.p.vb;b.setAttribute('viewBox',vb);b.innerHTML=h;b.style.aspectRatio=`${w}/${hh}`;b.parentNode.style.setProperty('--ar',w/hh);fadeKeys();kcAuto();
 }
 // Digit keys fade: strongly for a digit the solution never uses (7-9 on 6×6), lightly once a digit is placed as often as
 // the solution has it, or once per row in a full square grid without a solution. Faded keys still work.
@@ -286,6 +286,26 @@ function fadeKeys(){
     const want=dig?s?s.filter(is(d)).length:full?p.R:0:0;
     b.classList.toggle('off',!!(dig&&s&&!want));b.classList.toggle('done',!!(want&&st.v.filter(is(d)).length>=want))});
 }
+
+// ---- killer calculator ----
+// A card over the keypad lists every set of different digits with the given sum and size. A tap fades a set; fades are
+// kept per sum and size with the puzzle's progress. Selecting cells inside one killer cage fills in its sum and size.
+let kcOpen=false,kcCage=null;
+const kcDigits=()=>{const p=cur.p,s=p.solution;if(s&&s.some(Boolean))return [...new Set(s.filter(Boolean).map(x=>x%10))].sort((a,b)=>a-b);
+  const m=Math.min(9,Math.max(p.R,p.C));return [...(p.zero?[0]:[]),...Array.from({length:m},(_,i)=>i+1)]};
+function kcCombos(sum,n,D){const out=[],pick=(k,left,acc)=>{if(acc.length===n){if(!left)out.push(acc.join(''));return}
+  for(let i=k;i<D.length;i++){if(D[i]>left)break;pick(i+1,left-D[i],[...acc,D[i]])}};pick(0,sum,[]);return out}
+function kcShow(on){kcOpen=on;$('kc').hidden=!on;$('calc').classList.toggle('on',on);$('calc').setAttribute('aria-expanded',on);if(on){kcCage=null;kcAuto();kcRender()}}
+function kcRender(){if(!kcOpen)return;const sum=+$('ksum').value,n=+$('kn').value,l=$('kl');
+  if(!$('ksum').value||!n){l.innerHTML='<p>Enter a sum and a number of cells, or select a cage.</p>';return}
+  const cs=kcCombos(sum,n,kcDigits()),x=(st.kx||{})[sum+'/'+n]||[];
+  l.innerHTML=cs.length?cs.map(c=>`<button data-kc="${c}" class="${x.includes(c)?'x':''}" aria-pressed="${x.includes(c)}">${c}</button>`).join(''):'<p>No combinations.</p>'}
+function kcToggle(c){const k=$('ksum').value+'/'+$('kn').value,kx=st.kx=st.kx||{},x=kx[k]=kx[k]||[];
+  x.includes(c)?x.splice(x.indexOf(c),1):x.push(c);if(!x.length)delete kx[k];save();kcRender()}
+function kcAuto(){if(!kcOpen||!sel.size||cur.p.off?.includes('killer'))return;
+  const cg=(cur.p.chk.killer||[]).find(o=>[...sel].every(i=>o.c.includes(i)));if(!cg||cg===kcCage)return;kcCage=cg;
+  $('ksum').value=cg.v;$('kn').value=cg.c.length;kcRender()}
+['ksum','kn'].forEach(k=>$(k).addEventListener('input',e=>{e.target.value=e.target.value.replace(/\D/g,'');kcCage=null;kcRender()}));
 
 // ---- storage ----
 // Puzzle data lives in IndexedDB; localStorage keeps the small index (sp_idx) and each puzzle's progress (sp_s_<id>).
@@ -541,7 +561,7 @@ function openPuzzle(x){
   $('rulestxt').textContent=x.p.rules||'Normal sudoku rules apply.';
   $('needtxt').hidden=!x.p.need;$('needtxt').textContent=x.p.need?`This puzzle needs ${x.p.need}, which this app can’t do yet. Open it in SudokuPad to play it fully.`:'';
   const link=/^https?:/.test(x.src||'')?x.src:'';$('splink').hidden=!link;if(link)$('splink').href=link;
-  menu(false);showWon(false);setMsg();showCard(!st.started);renderModes();showClock();draw();showView('puz');
+  menu(false);kcShow(false);showWon(false);setMsg();showCard(!st.started);renderModes();showClock();draw();showView('puz');
 }
 function showCard(on){$('card').hidden=!on;$('info').classList.toggle('on',on);$('start').textContent=st.started?'Continue':'Start'}
 const start=()=>{st.started=true;save();showCard(false)};
@@ -576,7 +596,7 @@ function renderModes(){
 }
 const setMode=m=>{mode=m;renderModes()};
 // Buttons act on pointerup: after a drag on the board (touch-action:none) Chromium drops the next tap's click.
-function press(b){const d=b.dataset;if(d.m)setMode(d.m);else if(d.k)key(d.k);else if(d.a)key(d.a);else if(b.id==='back')back();else if(b.id==='info')key('rules');else if(b.id==='chk')key('check');else if(b.id==='start')start();else if(b.id==='more')menu($('menu').hidden);else if(b.id==='mreset'){menu(false);reset()}else if(b.id==='wonview')showWon(false);else if(b.id==='wonlib'){showWon(false);back()}else if(b.id==='wonnext'){showWon(false);location.replace('#'+b.dataset.id)}}
+function press(b){const d=b.dataset;if(d.m)setMode(d.m);else if(d.k)key(d.k);else if(d.a)key(d.a);else if(b.id==='back')back();else if(b.id==='info')key('rules');else if(b.id==='chk')key('check');else if(b.id==='calc')kcShow(!kcOpen);else if(b.id==='kcx')kcShow(false);else if(d.kc)kcToggle(d.kc);else if(b.id==='start')start();else if(b.id==='more')menu($('menu').hidden);else if(b.id==='mreset'){menu(false);reset()}else if(b.id==='wonview')showWon(false);else if(b.id==='wonlib'){showWon(false);back()}else if(b.id==='wonnext'){showWon(false);location.replace('#'+b.dataset.id)}}
 const menu=on=>{if(on){const ns=!cur?.p.solution;$('wrong').disabled=ns;$('wrongnote').hidden=!ns}$('menu').hidden=!on;$('more').setAttribute('aria-expanded',on);$('more').classList.toggle('on',on)};
 // Three switches for all puzzles: rule conflicts, digits that differ from the solution, and removing pencil marks a placed digit rules out (on unless switched off).
 $('live').checked=!!settings.live;$('wrong').checked=!!settings.wrong;$('auto').checked=settings.auto!==false;
@@ -593,7 +613,7 @@ addEventListener('click',e=>{if(swallow){swallow=false;e.stopPropagation();e.pre
   pv.addEventListener('click',e=>{const b=e.target.closest('button');if(b&&e.detail===0)press(b)})}
 const H=()=>hist[cur.id];
 function pushUndo(){H().u.push(JSON.stringify(st));H().r=[];if(H().u.length>500)H().u.shift()}
-function restore(from,to){if(!from.length)return;to.push(JSON.stringify(st));const t=st.t,started=st.started;st=JSON.parse(from.pop());st.t=t;st.started=started;live();save();setMsg();draw()}
+function restore(from,to){if(!from.length)return;to.push(JSON.stringify(st));const t=st.t,started=st.started,kx=st.kx;st=JSON.parse(from.pop());st.t=t;st.started=started;st.kx=kx;live();save();setMsg();draw()}
 const wrongCells=()=>{const s=cur.p.solution;return s?st.v.map((x,i)=>x&&s[i]&&x!==s[i]?i:-1).filter(i=>i>=0):[]};
 const live=()=>{bad=settings.live?conflicts():new Set();if(settings.wrong)wrongCells().forEach(i=>bad.add(i))};
 // Cells that can't share a digit with cell i: its rows, columns, regions, no-repeat cages and extra regions.

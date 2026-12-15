@@ -170,7 +170,14 @@ input[role=switch]:checked{background:#34c759}input[role=switch]:checked::after{
 #card .row{margin:0}#card a{color:var(--acct);font-size:15px;align-self:center;text-decoration:none}
 #msg{min-height:22px;margin:6px 0 2px;font-size:15px;text-align:center}
 #msg.done{color:var(--ok);font-weight:600}#msg.warn{color:var(--acct)}
-.ctl{max-width:560px;margin:0 auto}
+.ctl{max-width:560px;margin:0 auto;position:relative}
+#kc{position:absolute;inset:-4px -6px -6px;background:color-mix(in srgb,var(--card2) 94%,transparent);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-radius:14px;box-shadow:0 8px 30px rgba(0,0,0,.18);padding:6px 12px 12px 16px;display:flex;flex-direction:column;gap:8px}
+#kc .khead{display:flex;align-items:center;justify-content:space-between}#kc h2{margin:0;font-size:13px;font-weight:400;text-transform:uppercase;letter-spacing:.02em;color:var(--mute)}
+#kc .kin{display:flex;gap:12px}#kc label{display:flex;align-items:center;gap:8px;font-size:17px}
+#kc input{width:64px;height:40px;border:0;border-radius:10px;background:var(--fill);color:var(--ink);font:inherit;font-size:20px;text-align:center;font-variant-numeric:tabular-nums}
+.kl{display:flex;flex-wrap:wrap;align-content:flex-start;gap:6px;overflow:auto;flex:1;min-height:0}
+.kl button{min-height:40px;font-size:19px;font-variant-numeric:tabular-nums;letter-spacing:.06em;color:var(--ink);transition:opacity 150ms ease-out,scale 150ms ease-out}.kl button.x{opacity:.3}
+.kl p{margin:4px 0;color:var(--mute);font-size:15px}
 .modes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;padding:2px;margin-top:6px;background:var(--fill);border-radius:12px}
 .modes button{background:none;border-radius:10px;min-height:46px}
 .modes .on{background:var(--seg);color:var(--ink);box-shadow:0 3px 8px rgba(0,0,0,.12),0 3px 1px rgba(0,0,0,.04)}
@@ -219,7 +226,7 @@ input[role=switch]:checked{background:#34c759}input[role=switch]:checked::after{
   <nav id="idx" aria-label="Jump to section" hidden></nav>
 </section>
 <section id="pv" class="view" hidden>
-  <div class="nav"><button id="back" class="tx" aria-label="Library"><svg viewBox="0 0 12 20" width="12" height="20" aria-hidden="true"><path d="M10 2 2 10l8 8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Library</button><span class="sp"></span><span id="clock"></span><button id="chk" class="ic" aria-label="Check"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><circle class="bg" cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path class="fg" d="m7.8 12.3 2.9 2.9 5.5-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button id="info" class="ic" aria-label="Rules"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><circle class="bg" cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="1.8"/><circle class="fg" cx="12" cy="7.7" r="1.2" fill="currentColor"/><path class="fg" d="M12 11v6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button><button id="more" class="ic" aria-label="Puzzle options" aria-expanded="false"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><circle class="bg" cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="1.8"/><g class="fg" fill="currentColor" stroke-width="0"><circle cx="7.6" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="16.4" cy="12" r="1.3"/></g></svg></button>
+  <div class="nav"><button id="back" class="tx" aria-label="Library"><svg viewBox="0 0 12 20" width="12" height="20" aria-hidden="true"><path d="M10 2 2 10l8 8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Library</button><span class="sp"></span><span id="clock"></span><button id="calc" class="ic" aria-label="Killer calculator" aria-expanded="false"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><circle class="bg" cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path class="fg" d="M15.3 7.6H8.7l3.9 4.4-3.9 4.4h6.6" style="fill:none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button id="chk" class="ic" aria-label="Check"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><circle class="bg" cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path class="fg" d="m7.8 12.3 2.9 2.9 5.5-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button id="info" class="ic" aria-label="Rules"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><circle class="bg" cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="1.8"/><circle class="fg" cx="12" cy="7.7" r="1.2" fill="currentColor"/><path class="fg" d="M12 11v6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button><button id="more" class="ic" aria-label="Puzzle options" aria-expanded="false"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><circle class="bg" cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="1.8"/><g class="fg" fill="currentColor" stroke-width="0"><circle cx="7.6" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="16.4" cy="12" r="1.3"/></g></svg></button>
     <div id="menu" class="pop" role="menu" hidden><label class="sw"><span>Mark rule conflicts</span><input type="checkbox" id="live" role="switch"></label><label class="sw" id="wrongrow"><span>Mark wrong digits<small id="wrongnote" hidden>This puzzle has no solution</small></span><input type="checkbox" id="wrong" role="switch"></label><label class="sw"><span>Clear pencil marks automatically</span><input type="checkbox" id="auto" role="switch"></label><button id="mreset" class="delb">Reset puzzle</button></div></div>
   <div class="phead"><b id="ttl"></b><span id="by"></span></div>
   <div class="bw"><svg id="board"></svg>
@@ -231,6 +238,9 @@ input[role=switch]:checked{background:#34c759}input[role=switch]:checked::after{
     <div id="msg"></div>
     <div class="modes" id="modes"></div>
     <div class="pad" id="pad"></div>
+    <div id="kc" hidden><div class="khead"><h2>Killer calculator</h2><button id="kcx" class="ic" aria-label="Close calculator"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div>
+      <div class="kin"><label>Sum<input id="ksum" inputmode="numeric" maxlength="2" autocomplete="off"></label><label>Cells<input id="kn" inputmode="numeric" maxlength="1" autocomplete="off"></label></div>
+      <div id="kl" class="kl"></div></div>
   </div>
 </section>
 <div id="shade"></div>
