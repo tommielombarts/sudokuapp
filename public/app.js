@@ -389,7 +389,8 @@ const CHEV='<svg class="chev" viewBox="0 0 8 14" aria-hidden="true"><path d="m1.
 const filled=x=>x.s?x.s.v.filter(Boolean).length-x.m.ng:0;
 function trail(x){if(x.s?.done)return `<span class="trail done" aria-label="Solved in ${clockText(x.s.t)}">${TICK}${clockText(x.s.t)}</span>`;const f=filled(x);return f?`<span class="trail" aria-label="${f} of ${x.m.nf} filled">${f}/${x.m.nf}</span>`:''}
 const card=(x,plain)=>{const num=numOf(x),th=x.th?.sig===sig(x)?x.th:null,f=x.m.f.filter(f=>!/×/.test(f)).sort((a,b)=>(b==='Needs SudokuPad')-(a==='Needs SudokuPad'));
-  const sub=[x.m.a,...f].filter(Boolean).map(esc).join(' · ');
+  // The setter in grey text, the tags as small capsules after it.
+  const sub=(x.m.a?`<span class="au">${esc(x.m.a)}</span>`:'')+f.map(t=>`<i${t==='Needs SudokuPad'?' class="need"':''}>${esc(t)}</i>`).join('');
   const acts=plain?'':`<span class="acts">${x.s?`<button class="rb" data-r="${x.id}">Reset</button>`:''}<button class="db" data-d="${x.id}">Delete</button></span>`;
   return `<li><div class="rowc">${editing&&!plain?`<button class="minus" data-x aria-label="Reset or delete ${esc(x.m.t)}"></button>`:''}<button class="open" data-o="${x.id}"><svg viewBox="${th?th.vb:'0 0 1 1'}" data-t="${th?'':x.id}" aria-hidden="true">${th?th.h:''}</svg><span><b>${num?num+' · ':''}${esc(x.m.t)}</b>${sub?`<span class="sub">${sub}</span>`:''}</span>${trail(x)}${editing&&!plain?'':CHEV}</button></div>${acts}</li>`};
 $('q').oninput=e=>{query=e.target.value.trim();renderLib()};
