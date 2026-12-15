@@ -331,6 +331,7 @@ function renderLib(){
   $('pgbot').hidden=i>=P.length-1;if(P[i+1])$('pgbot').textContent=`Next: ${P[i+1].label} ›`;
 }
 let pages=[],pageAt=0;
+{const lv=$('lv'),nav=lv.querySelector('.nav'),h=$('h1');lv.addEventListener('scroll',()=>nav.classList.toggle('solid',lv.scrollTop>h.offsetTop+h.offsetHeight-nav.offsetHeight),{passive:true})}
 const goPage=(k,top)=>{if(!pages[k])return;settings.pg=pages[k].key;store.set('sp_settings',settings);renderLib();if(top)$('seg').scrollIntoView({block:'start'})};
 $('pgprev').onclick=()=>goPage(pageAt-1);$('pgnext').onclick=()=>goPage(pageAt+1);$('pgbot').onclick=()=>goPage(pageAt+1,true);
 $('pgsel').onchange=e=>goPage(+e.target.value);

@@ -33,8 +33,11 @@ button.ic{background:none;color:var(--acct);padding:0 8px;min-width:44px}
 #lv{z-index:0;background:var(--grp)}
 #pv{z-index:2;background:var(--bg);touch-action:pan-y;box-shadow:0 0 24px rgba(0,0,0,.18)}
 #shade{position:fixed;inset:0;z-index:1;background:#000;opacity:0;pointer-events:none}
-.nav{position:sticky;top:0;z-index:4;display:flex;align-items:center;gap:2px;min-height:44px;margin:0 calc(-1 * var(--gut));padding:env(safe-area-inset-top) calc(var(--gut) - 8px) 0;background:color-mix(in srgb,var(--grp) 80%,transparent);-webkit-backdrop-filter:saturate(1.8) blur(20px);backdrop-filter:saturate(1.8) blur(20px)}
-#pv .nav{background:color-mix(in srgb,var(--bg) 80%,transparent)}
+.nav{position:sticky;top:0;z-index:4;display:flex;align-items:center;gap:2px;min-height:44px;margin:0 calc(-1 * var(--gut));padding:env(safe-area-inset-top) calc(var(--gut) - 8px) 0;transition:background-color 200ms ease-out,box-shadow 200ms ease-out}
+/* The bar turns to frosted glass and takes the small title once the large title has scrolled under it */
+.nav.solid{background:color-mix(in srgb,var(--grp) 80%,transparent);-webkit-backdrop-filter:saturate(1.8) blur(20px);backdrop-filter:saturate(1.8) blur(20px);box-shadow:0 .5px 0 var(--line)}
+.ntitle{position:absolute;left:50%;bottom:0;translate:-50% 0;line-height:44px;font-weight:600;opacity:0;transition:opacity 200ms ease-out;pointer-events:none}.nav.solid .ntitle{opacity:1}
+#pv .nav{background:var(--bg)}
 /* iOS 26 home-screen apps fade the content about 15pt below the status bar; the nav starts under it */
 @media (display-mode:standalone){.nav{padding-top:calc(env(safe-area-inset-top) + 18px)}}
 .nav .sp{flex:1}
@@ -134,8 +137,8 @@ input[role=switch]:checked{background:#34c759}input[role=switch]:checked::after{
 @media (prefers-reduced-motion:reduce){#card,#menu,.sheet,.sheet::backdrop,.won{animation:none!important}}
 </style></head><body>
 <section id="lv" class="view">
-  <div class="nav"><button id="editbtn" class="tx" aria-pressed="false">Edit</button><span class="sp"></span><button id="impbtn" class="tx" aria-expanded="false">Import</button></div>
-  <h1>Sudoku</h1>
+  <div class="nav"><button id="editbtn" class="tx" aria-pressed="false">Edit</button><span class="ntitle" aria-hidden="true">Sudoku</span><span class="sp"></span><button id="impbtn" class="tx" aria-expanded="false">Import</button></div>
+  <h1 id="h1">Sudoku</h1>
   <dialog id="imppanel" class="sheet" aria-labelledby="imph"><div class="in">
     <div class="grab"></div>
     <div class="shead"><h2 id="imph">Import</h2><button id="impdone" class="tx"><b>Done</b></button></div>
