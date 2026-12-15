@@ -375,9 +375,10 @@ const shut=d=>{if(!d.open||d.dataset.closing)return;if(reduced())return d.close(
 // A tap on the dim backdrop closes a sheet only when the press also began there: the tap that opened it must not close it.
 const onBackdrop=(d,fn)=>{let down=false;d.addEventListener('pointerdown',e=>down=e.target===d);d.addEventListener('click',e=>{if(down&&e.target===d)fn();down=false})};
 onBackdrop($('asheet'),()=>shut($('asheet')));
-// An iOS action sheet with one red action and Cancel; resolves true when the action is chosen.
-function ask(title,action){const d=$('asheet');$('atitle').textContent=title;$('aok').textContent=action;
-  return new Promise(ok=>{let r=false;$('aok').onclick=()=>{r=true;shut(d)};$('ano').onclick=()=>shut(d);d.onclose=()=>ok(r);d.showModal();d.focus()})}
+// An iOS action sheet with Cancel and one red action, or two plain actions when alt is given; resolves true for the
+// first action, 'alt' for the second and false for Cancel.
+function ask(title,action,alt){const d=$('asheet'),a=$('aalt');$('atitle').textContent=title;$('aok').textContent=action;$('aok').classList.toggle('plain',!!alt);a.hidden=!alt;a.textContent=alt||'';
+  return new Promise(ok=>{let r=false;$('aok').onclick=()=>{r=true;shut(d)};a.onclick=()=>{r='alt';shut(d)};$('ano').onclick=()=>shut(d);d.onclose=()=>ok(r);d.showModal();d.focus()})}
 
 // ---- library ----
 let toastT=0;
@@ -644,25 +645,33 @@ const live=()=>{bad=settings.live?conflicts():new Set();if(settings.wrong)wrongC
 function peers(i){const p=cur.p;if(!p._peers){p._peers=[];const add=g=>g.forEach(a=>g.forEach(b=>{if(a!==b)(p._peers[a]=p._peers[a]||new Set()).add(b)}));
   p.groups.forEach(add);(p.chk.diag||[]).forEach(add);(p.chk.extra||[]).forEach(add)}return p._peers[i]||new Set()}
 function edit(fn){if(!st.started){st.started=true;showCard(false)}pushUndo();fn();live();if(st.done&&!complete())st.done=false;save();autoSolve();setMsg();draw()}
+// The last digit placement that cleared pencil marks, so an erase straight after it can offer undo instead.
+let placed=null;
+const selKey=()=>[...sel].filter(i=>!cur.p.given[i]).sort((a,b)=>a-b).join();
 function apply(d){
-  if(!cur||!sel.size)return;const G=cur.p.given,cells=[...sel].filter(i=>!G[i]);
+  if(!cur||!sel.size)return;const G=cur.p.given,cells=[...sel].filter(i=>!G[i]);let cut=0;
   // A digit typed into several empty cells at once becomes a centre mark in each.
   const m=mode==='digit'&&cells.filter(i=>!st.v[i]).length>1?'centre':mode;
   edit(()=>{
     if(m==='digit'){const all=cells.every(i=>st.v[i]===d);cells.forEach(i=>st.v[i]=all?0:d);
-      if(!all&&settings.auto!==false){const ch=String(d%10);cells.forEach(i=>peers(i).forEach(j=>{st.cr[j]=st.cr[j].replace(ch,'');st.ce[j]=st.ce[j].replace(ch,'')}))}}
+      if(!all&&settings.auto!==false){const ch=String(d%10);cells.forEach(i=>peers(i).forEach(j=>{const n=st.cr[j].length+st.ce[j].length;st.cr[j]=st.cr[j].replace(ch,'');st.ce[j]=st.ce[j].replace(ch,'');cut+=n-st.cr[j].length-st.ce[j].length}))}}
     else if(m==='colour'){const ch=String(d),all=[...sel].every(i=>colsOf(st.co[i]).includes(ch));
       [...sel].forEach(i=>{let k=colsOf(st.co[i]).replace(ch,'');if(!all)k=[...k+ch].sort((a,b)=>(a==='x')-(b==='x')||a.localeCompare(b)).join('');st.co[i]=k})}
     else{const f=m==='corner'?'cr':'ce',emp=cells.filter(i=>!st.v[i]),all=emp.every(i=>st[f][i].includes(String(d%10)));
       const ch=String(d%10);emp.forEach(i=>{let s=st[f][i].replace(ch,'');if(!all)s=[...s+ch].sort().join('');st[f][i]=s})}});
+  placed=cut?{id:cur.id,n:H().u.length,cells:selKey(),cut}:null;
 }
+const erase=()=>edit(()=>sel.forEach(i=>{if(mode==='colour'){st.co[i]='';return}if(cur.p.given[i])return;if(st.v[i])st.v[i]=0;else if(st.cr[i]||st.ce[i]){st.cr[i]='';st.ce[i]=''}else st.co[i]=''}));
 function key(k){
   if(!cur)return;
   if(mode==='colour'&&k==='9')k='x';
   if(/^[1-9]$/.test(k))return apply(+k);
   if(k==='0'&&cur.p.zero&&mode!=='colour')return apply(10);
   if(k==='x'&&mode==='colour')return apply('x');
-  if(k==='del'&&sel.size)edit(()=>sel.forEach(i=>{if(mode==='colour'){st.co[i]='';return}if(cur.p.given[i])return;if(st.v[i])st.v[i]=0;else if(st.cr[i]||st.ce[i]){st.cr[i]='';st.ce[i]=''}else st.co[i]=''}));
+  if(k==='del'&&sel.size){const P=placed;
+    if(P&&mode!=='colour'&&P.id===cur.id&&P.n===H().u.length&&P.cells===selKey())
+      return ask(`Placing this digit also removed it from ${plural(P.cut,'pencil mark')}.`,'Undo and Restore Marks','Erase Only').then(r=>{if(r===true)key('undo');else if(r==='alt')erase()});
+    erase()}
   if(k==='undo')restore(H().u,H().r);
   if(k==='redo')restore(H().r,H().u);
   if(k==='check'){menu(false);check()}
@@ -739,7 +748,7 @@ sv.addEventListener('pointerdown',e=>{if(!cur)return;const i=cellAt(e);if(i===nu
   adding=!sel.has(i)||!(e.ctrlKey||e.metaKey);adding?sel.add(i):sel.delete(i);draw()});
 sv.addEventListener('pointermove',e=>{if(!drag)return;const i=cellAt(e);if(i!==null&&sel.has(i)!==adding){adding?sel.add(i):sel.delete(i);draw()}});
 addEventListener('pointerup',()=>drag=false);addEventListener('pointercancel',()=>drag=false);
-addEventListener('keydown',e=>{if(e.target.tagName==='TEXTAREA'||e.target.tagName==='INPUT'||!cur||$('pv').hidden)return;
+addEventListener('keydown',e=>{if(e.target.tagName==='TEXTAREA'||e.target.tagName==='INPUT'||!cur||$('pv').hidden||$('asheet').open)return;
   if(/^[0-9]$/.test(e.key)){key(e.key);e.preventDefault()}
   else if(e.key==='Backspace'||e.key==='Delete')key('del');
   else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){key(e.shiftKey?'redo':'undo');e.preventDefault()}

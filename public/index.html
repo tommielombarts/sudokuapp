@@ -129,7 +129,7 @@ button.link{min-height:0;border-radius:0;background:none;padding:0;color:var(--a
 #atitle{margin:0;padding:14px 16px;font-size:13px;color:var(--mute)}
 .asheet button{display:block;width:100%;min-height:57px;border-radius:0;background:none;font-size:20px;color:var(--acct)}
 .asheet button:active{scale:1;background:var(--fill)}
-#aok{color:var(--bad)}
+#aok{color:var(--bad)}#aok.plain{color:var(--acct)}
 #ano{background:var(--card2);border-radius:14px;font-weight:600}
 /* puzzle */
 #pv .nav{position:relative}
@@ -244,7 +244,7 @@ input[role=switch]:checked{background:#34c759}input[role=switch]:checked::after{
 </section>
 <div id="shade"></div>
 <div id="toast" popover="manual" role="status"></div>
-<dialog id="asheet" class="asheet" aria-labelledby="atitle" tabindex="-1" autofocus><div class="agrp"><p id="atitle"></p><button id="aok"></button></div><button id="ano">Cancel</button></dialog>
+<dialog id="asheet" class="asheet" aria-labelledby="atitle" tabindex="-1" autofocus><div class="agrp"><p id="atitle"></p><button id="aok"></button><button id="aalt" hidden></button></div><button id="ano">Cancel</button></dialog>
 <script src="lz-string.min.js"></script>
 <script src="app.js"></script>
 </body></html>
