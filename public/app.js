@@ -30,7 +30,7 @@ async function decode(link){
     throw Error(`Unknown data format for ${m[1]}`)}
   throw Error('Unrecognised link');
 }
-const KEYF={killercage:'Killer',thermometer:'Thermo',arrow:'Arrow',renban:'Renban',whispers:'Whispers',palindrome:'Palindrome',betweenline:'Between lines',difference:'Kropki',ratio:'Kropki',xv:'XV',littlekillersum:'Little killer',odd:'Odd/even',even:'Odd/even'};
+const KEYF={killercage:'Killer',thermometer:'Thermo',arrow:'Arrow',renban:'Renban',whispers:'Whispers',palindrome:'Palindrome',betweenline:'Between lines',difference:'Kropki',ratio:'Kropki',xv:'XV',littlekillersum:'Little killer',odd:'Odd/even',even:'Odd/even',antiking:'Anti-king',antiknight:'Anti-knight',nonconsecutive:'Nonconsecutive'};
 const RULEF=[[/region sum/i,'Region sum'],[/sequence line/i,'Sequence lines'],[/outside/i,'Outside'],[/sandwich/i,'Sandwich'],[/skyscraper/i,'Skyscraper'],[/entropic/i,'Entropic'],[/zipper/i,'Zipper'],[/nabner/i,'Nabner'],[/anti-?king/i,'Anti-king'],[/anti-?knight/i,'Anti-knight'],[/irregular/i,'Irregular']];
 function norm(p){
   const n=p.size||(p.grid&&p.grid.length)||9;
@@ -40,13 +40,13 @@ function norm(p){
   for(let i=0;i<n*n;i++)if(reg[i]===null){const r=i/n|0,c=i%n;reg[i]=(r/box[0]|0)*(n/box[1])+(c/box[1]|0)}
   const cells=a=>(a||[]).map(rc).filter(Boolean);
   const lines=(k)=>(p[k]||[]).flatMap(o=>(o.lines||[]).map(cells));
-  const known=['size','title','author','ruleset','grid','solution','killercage','thermometer','arrow','renban','whispers','palindrome','betweenline','difference','ratio','xv','littlekillersum','odd','even','text','line','disabledlogic','truecandidatesoptions','_scl'];
-  const lk=(p.littlekillersum||[]).map(o=>({at:rc(o.cell||''),dir:o.direction||'',v:o.value||''})).filter(o=>o.at);
+  const known=['size','title','author','ruleset','grid','solution','killercage','thermometer','arrow','renban','whispers','palindrome','betweenline','difference','ratio','xv','littlekillersum','odd','even','text','line','antiking','antiknight','nonconsecutive','disabledlogic','truecandidatesoptions','_scl'];
+  const lk=(p.littlekillersum||[]).map(o=>({at:rc(o.cell||''),dir:o.direction||'',v:o.value||'',c:cells(o.cells)})).filter(o=>o.at);
   const texts=(p.text||[]).flatMap(o=>cells(o.cells).map(c=>[c,o.value||'',o.size||.5,/^#0{3}(0{3})?$/.test(o.fontC||'#000')?'currentColor':o.fontC]));
   const outside=[...lk.map(o=>o.at),...texts.map(t=>t[0])].some(([r,c])=>r<0||c<0||r>=n||c>=n);
   const rules=p.ruleset||'';
   const feats=new Set([`${n}×${n}`]);
-  for(const k in KEYF)if(p[k]?.length)feats.add(KEYF[k]);
+  for(const k in KEYF)if(p[k]===true||p[k]?.length)feats.add(KEYF[k]);
   RULEF.forEach(([re,l])=>re.test(rules)&&feats.add(l));
   if(irregular)feats.add('Irregular');
   return {n,given,reg,title:p.title||'Untitled',author:p.author||'',rules,pad:outside?1:.05,feats:[...feats],
@@ -54,7 +54,9 @@ function norm(p){
     cages:(p.killercage||[]).map(o=>({c:cells(o.cells),v:o.value||''})),
     thermos:lines('thermometer'),betweens:lines('betweenline'),arrows:(p.arrow||[]).map(o=>({b:cells(o.cells),l:(o.lines||[]).map(cells)})),
     lns:[...lines('renban').map(l=>[l,'#c77dff']),...lines('whispers').map(l=>[l,'#45c46b']),...lines('palindrome').map(l=>[l,'#9aa5b1']),...(p.line||[]).flatMap(o=>(o.lines||[]).map(l=>[cells(l),o.outlineC||'#9aa5b1',o.width]))],
-    dots:[...(p.difference||[]).map(o=>[cells(o.cells),0]),...(p.ratio||[]).map(o=>[cells(o.cells),1])],
+    dots:[...(p.difference||[]).map(o=>[cells(o.cells),0,+o.value||1]),...(p.ratio||[]).map(o=>[cells(o.cells),1,+o.value||2])],
+    ren:lines('renban'),wh:lines('whispers'),pal:lines('palindrome'),plain:(p.line||[]).flatMap(o=>(o.lines||[]).map(cells)),
+    glob:{king:!!p.antiking||/anti-?king/i.test(rules),knight:!!p.antiknight||/anti-?knight/i.test(rules),noncon:!!p.nonconsecutive,seq:/sequence line/i.test(rules),rsum:/region sum/i.test(rules)},
     xv:(p.xv||[]).map(o=>[cells(o.cells),o.value||'']),
     odd:cells((p.odd||[]).map(o=>o.cell)),even:cells((p.even||[]).map(o=>o.cell)),lk,texts,
     unsupported:Object.keys(p).filter(k=>!known.includes(k)&&p[k]&&(!Array.isArray(p[k])||p[k].length))};
@@ -243,12 +245,42 @@ function key(k){
 }
 const complete=()=>st.v.every(Boolean);
 function conflicts(){
-  const {n,reg,cages}=cur.p,v=st.v,b=new Set(),groups=[];
+  const p=cur.p,{n,reg,cages}=p,v=st.v,b=new Set(),groups=[];
+  const id=([r,c])=>r*n+c,mark=a=>a.forEach(i=>b.add(i)),val=a=>a.map(i=>v[i]);
   for(let r=0;r<n;r++){groups.push([...Array(n)].map((_,c)=>r*n+c));groups.push([...Array(n)].map((_,c)=>c*n+r))}
   const R={};reg.forEach((g,i)=>(R[g]=R[g]||[]).push(i));groups.push(...Object.values(R));
-  cages.forEach(cg=>groups.push(cg.c.map(([r,c])=>r*n+c)));
+  cages.forEach(cg=>groups.push(cg.c.map(id)));
+  p.ren?.forEach(l=>groups.push(l.map(id)));
   groups.forEach(g=>{const seen={};g.forEach(i=>{if(!v[i])return;if(seen[v[i]]!==undefined){b.add(i);b.add(seen[v[i]])}seen[v[i]]=i})});
-  cages.forEach(cg=>{const ids=cg.c.map(([r,c])=>r*n+c);if(cg.v!==''&&ids.every(i=>v[i])&&ids.reduce((s,i)=>s+v[i],0)!=cg.v)ids.forEach(i=>b.add(i))});
+  const sum=a=>a.reduce((s,i)=>s+v[i],0),full=a=>a.every(i=>v[i]);
+  const total=(ids,t)=>{if(t===''||isNaN(t=+t))return;const f=ids.filter(i=>v[i]),s=sum(f);if(full(ids)?s!=t:s+ids.length-f.length>t)mark(f)};
+  cages.forEach(cg=>total(cg.c.map(id),cg.v));
+  p.lk?.forEach(o=>o.c&&total(o.c.map(id),o.v));
+  const pair=(a,ok)=>{if(v[a[0]]&&v[a[1]]&&!ok(v[a[0]],v[a[1]]))mark(a)};
+  p.thermos.forEach(l=>{const ids=l.map(id);ids.forEach((i,x)=>ids.forEach((j,y)=>{if(y>x&&v[i]&&v[j]&&v[j]-v[i]<y-x){b.add(i);b.add(j)}}))});
+  p.arrows.forEach(a=>{const bulb=a.b.map(id);if(!full(bulb))return;const t=+val(bulb).join('');
+    a.l.forEach(l=>{const ids=l.map(id).filter(i=>!bulb.includes(i));const f=ids.filter(i=>v[i]),s=sum(f);
+      if(full(ids)?s!==t:s+ids.length-f.length>t)mark([...bulb,...f])})});
+  p.dots.forEach(([c,k,d])=>c.length===2&&pair(c.map(id),(x,y)=>k?Math.max(x,y)===d*Math.min(x,y):Math.abs(x-y)===d));
+  p.xv?.forEach(([c,t])=>c.length===2&&(t==='X'||t==='V')&&pair(c.map(id),(x,y)=>x+y===(t==='X'?10:5)));
+  p.odd?.forEach(c=>{const i=id(c);if(v[i]&&v[i]%2===0)b.add(i)});
+  p.even?.forEach(c=>{const i=id(c);if(v[i]&&v[i]%2)b.add(i)});
+  p.betweens.forEach(l=>{const ids=l.map(id),e=[ids[0],ids.at(-1)];if(!full(e))return;const lo=Math.min(...val(e)),hi=Math.max(...val(e));
+    ids.slice(1,-1).forEach(i=>{if(v[i]&&(v[i]<=lo||v[i]>=hi))mark([i,...e])})});
+  p.ren?.forEach(l=>{const f=l.map(id).filter(i=>v[i]);if(f.length&&Math.max(...val(f))-Math.min(...val(f))>=l.length)mark(f)});
+  p.wh?.forEach(l=>l.map(id).forEach((i,x,ids)=>x&&pair([ids[x-1],i],(a,c)=>Math.abs(a-c)>=5)));
+  p.pal?.forEach(l=>{const ids=l.map(id);ids.forEach((i,x)=>pair([i,ids[ids.length-1-x]],(a,c)=>a===c))});
+  const g=p.glob||{};
+  if(g.seq)p.plain.forEach(l=>{const f=l.map((c,x)=>[x,id(c)]).filter(([,i])=>v[i]);if(f.length<2)return;
+    const [[x0,i0],[x1,i1]]=f,d=(v[i1]-v[i0])/(x1-x0);if(!Number.isInteger(d)||!d||f.some(([x,i])=>v[i]!==v[i0]+d*(x-x0)))mark(f.map(([,i])=>i))});
+  if(g.rsum)p.plain.forEach(l=>{const seg=[];l.map(id).forEach((i,x,ids)=>{if(!x||reg[i]!==reg[ids[x-1]])seg.push([]);seg.at(-1).push(i)});
+    const done=seg.filter(full);if(new Set(done.map(sum)).size>1)done.forEach(mark)});
+  const near=(dr,dc,bad)=>{for(let i=0;i<n*n;i++){if(!v[i])continue;const r=i/n|0,c=i%n;
+    for(const[x,y]of[[dr,dc],[dc,-dr],[-dr,-dc],[-dc,dr]]){const r2=r+x,c2=c+y,j=r2*n+c2;if(r2>=0&&c2>=0&&r2<n&&c2<n&&v[j]&&bad(v[i],v[j])){b.add(i);b.add(j)}}}};
+  const same=(x,y)=>x===y;
+  if(g.king)near(1,1,same);
+  if(g.knight){near(1,2,same);near(2,1,same)}
+  if(g.noncon)near(0,1,(x,y)=>Math.abs(x-y)===1);
   return b;
 }
 const wrongCount=()=>{const s=cur.p.solution;return s?st.v.filter((x,i)=>x&&s[i]&&x!==s[i]).length:0};
