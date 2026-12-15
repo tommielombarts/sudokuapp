@@ -276,7 +276,15 @@ function svg(p,s,o={}){
 }
 function draw(){
   if(!cur)return;const {vb,h}=svg(cur.p,st,{sel,bad,won:wonFlash});
-  const b=$('board'),[,,w,hh]=cur.p.vb;b.setAttribute('viewBox',vb);b.innerHTML=h;b.style.aspectRatio=`${w}/${hh}`;b.parentNode.style.setProperty('--ar',w/hh);
+  const b=$('board'),[,,w,hh]=cur.p.vb;b.setAttribute('viewBox',vb);b.innerHTML=h;b.style.aspectRatio=`${w}/${hh}`;b.parentNode.style.setProperty('--ar',w/hh);fadeKeys();
+}
+// Digit keys fade: strongly for a digit the solution never uses (7-9 on 6×6), lightly once a digit is placed as often as
+// the solution has it, or once per row in a full square grid without a solution. Faded keys still work.
+function fadeKeys(){
+  const p=cur?.p,s=p?.solution,is=d=>x=>x&&x%10===d,full=p&&p.R===p.C&&p.play.every(Boolean);
+  document.querySelectorAll('#pad [data-k]').forEach(b=>{const d=+b.dataset.k,dig=p&&st&&mode!=='colour'&&/^\d$/.test(b.dataset.k);
+    const want=dig?s?s.filter(is(d)).length:full?p.R:0:0;
+    b.classList.toggle('off',!!(dig&&s&&!want));b.classList.toggle('done',!!(want&&st.v.filter(is(d)).length>=want))});
 }
 
 // ---- storage ----
@@ -564,7 +572,7 @@ function renderModes(){
   const side=['<button data-k="del" class="side" aria-label="Erase" title="Erase"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 5H20a1.5 1.5 0 0 1 1.5 1.5v11A1.5 1.5 0 0 1 20 19H8.5L2.5 12z"/><path d="m11.5 9.5 5 5m0-5-5 5"/></g></svg></button>',`<button data-a="undo" class="side" aria-label="Undo" title="Undo">${arrow('')}</button>`,`<button data-a="redo" class="side" aria-label="Redo" title="Redo">${arrow(' style="scale:-1 1"')}</button>`];
   // Puzzles that use the digit 0 get a 0 key on top of the side column, so the board keeps its size.
   const extra=mode!=='colour'&&cur?.p.zero?'<button data-k="0">0</button>':'';
-  $('pad').innerHTML=`<div class="keys">${[1,2,3,4,5,6,7,8,9].map(dk).join('')}</div><div class="sidec${extra?' four':''}">${extra}${side.join('')}</div>`;
+  $('pad').innerHTML=`<div class="keys">${[1,2,3,4,5,6,7,8,9].map(dk).join('')}</div><div class="sidec${extra?' four':''}">${extra}${side.join('')}</div>`;fadeKeys();
 }
 const setMode=m=>{mode=m;renderModes()};
 // Buttons act on pointerup: after a drag on the board (touch-action:none) Chromium drops the next tap's click.
