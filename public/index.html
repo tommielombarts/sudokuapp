@@ -42,7 +42,7 @@ button.ic{background:none;color:var(--acct);padding:0 8px;min-width:44px}
 .ntitle{position:absolute;left:50%;bottom:0;translate:-50% 0;line-height:44px;font-weight:600;opacity:0;transition:opacity 200ms ease-out;pointer-events:none}.nav.solid .ntitle{opacity:1}
 #pv .nav{background:var(--bg)}
 /* iOS 26 home-screen apps fade the content about 15pt below the status bar; the nav starts under it */
-@media (display-mode:standalone){.nav{padding-top:calc(env(safe-area-inset-top) + 18px)}}
+@media (display-mode:standalone){.nav{padding-top:calc(env(safe-area-inset-top) + 18px)}.sec{scroll-margin-top:calc(70px + env(safe-area-inset-top))}}
 .nav .sp{flex:1}
 h1{margin:2px 0 10px;font:700 34px/1.2 var(--font);letter-spacing:.01em}
 /* library */
@@ -67,9 +67,7 @@ button.link{min-height:0;border-radius:0;background:none;padding:0;color:var(--a
 .pop button span{flex:1}.pop button small{color:var(--mute);font-size:15px;font-variant-numeric:tabular-nums}
 .pop .ck{width:16px;flex:none;color:var(--acct);visibility:hidden}.pop [aria-checked=true] .ck{visibility:visible}
 .pop .fh{padding:8px 16px 6px;font-size:13px;color:var(--mute);border-top-width:6px;border-top-color:var(--fill)}.pop .fh:first-child{border:0}
-.pager{display:flex;align-items:center;gap:4px;margin-bottom:8px}.pager button{flex:none;width:44px;padding:0;font-size:26px;background:none;color:var(--acct)}.pager button:disabled{opacity:.25}
-#pgsel{flex:1;min-height:36px;font-size:15px;font-weight:600;text-align:center;text-align-last:center;border:0;border-radius:9px;background:var(--fill);padding:0 8px;-webkit-appearance:none;appearance:none}
-#list,.list{list-style:none;padding:0;margin:0;background:var(--card);border-radius:12px;overflow:hidden}
+.list{list-style:none;padding:0;margin:0;background:var(--card);border-radius:12px;overflow:hidden}
 .list:empty{display:none}#contl{margin-bottom:22px}
 .list li{display:flex;align-items:center;position:relative;content-visibility:auto;contain-intrinsic-size:auto 72px}
 .list li+li::before{content:"";position:absolute;top:0;left:80px;right:0;border-top:.5px solid var(--line)}
@@ -84,7 +82,11 @@ button.link{min-height:0;border-radius:0;background:none;padding:0;color:var(--a
 .open .chev{width:8px;height:14px;background:none;border-radius:0;color:var(--mute);opacity:.6}
 .edits{display:flex;flex-direction:column;gap:6px;padding-right:12px}.edits button{min-height:34px;font-size:14px;border-radius:9px}.edits .delb{background:var(--bad);color:#fff}
 .empty{color:var(--mute);text-align:center;padding:24px 0}
-.pgbot{width:100%;margin-top:12px;background:var(--card);color:var(--acct)}
+.list+.ghead{margin-top:22px}.sec{scroll-margin-top:calc(52px + env(safe-area-inset-top))}
+/* A strip of section starts on the right edge; touch or slide along it to jump */
+#idx{position:fixed;right:0;top:50%;translate:0 -50%;z-index:3;display:flex;flex-direction:column;padding:4px 2px;touch-action:none;-webkit-user-select:none;user-select:none}
+#idx b{display:block;min-width:26px;text-align:center;font-size:11px;font-weight:600;line-height:17px;color:var(--acct);font-variant-numeric:tabular-nums}
+#lv.idx .list,#lv.idx .ghead.sec{margin-right:14px}
 /* import sheet */
 .sheet{width:100%;max-width:600px;max-height:92dvh;margin:auto auto 0;padding:0;border:0;border-radius:14px 14px 0 0;background:var(--sheet);color:inherit;overflow:auto;overscroll-behavior:contain}
 .sheet[open]{animation:sheetin 280ms cubic-bezier(.2,.8,.2,1)}
@@ -173,9 +175,8 @@ input[role=switch]:checked{background:#34c759}input[role=switch]:checked::after{
   <label id="tools" class="search" hidden><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></g></svg><input id="q" type="search" inputmode="search" placeholder="Search" aria-label="Search by number, title or setter"></label>
   <p id="fsum" class="fsum" hidden><span>Filtered by <b id="fsumt"></b></span><button id="fclear" class="link">Clear</button></p>
   <h3 class="ghead" id="conth" hidden></h3><ul id="contl" class="list" hidden></ul>
-  <div id="pager" class="pager" hidden><button id="pgprev" aria-label="Previous page">‹</button><select id="pgsel" aria-label="Page"></select><button id="pgnext" aria-label="Next page">›</button></div>
-  <ul id="list" class="list"></ul>
-  <button id="pgbot" class="pgbot" hidden></button>
+  <div id="list"></div>
+  <nav id="idx" aria-label="Jump to section" hidden></nav>
 </section>
 <section id="pv" class="view" hidden>
   <div class="nav"><button id="back" class="tx" aria-label="Library"><svg viewBox="0 0 12 20" width="12" height="20" aria-hidden="true"><path d="M10 2 2 10l8 8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Library</button><span class="sp"></span><span id="clock"></span><button id="info" class="ic" aria-label="Rules"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="7.6" r="1.3" fill="currentColor"/><path d="M12 11v6.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button><button id="more" class="ic" aria-label="Puzzle options" aria-expanded="false"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="1.8"/><g fill="currentColor"><circle cx="7.5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="16.5" cy="12" r="1.4"/></g></svg></button>

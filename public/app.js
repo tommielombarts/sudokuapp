@@ -309,8 +309,8 @@ const solved=x=>!!x.s?.done,SF={all:()=>true,todo:x=>!solved(x),done:solved};
 const baseList=()=>lib.filter(x=>[...filters].every(f=>x.m.f.includes(f))&&(!query||(/^\d+$/.test(query)?numOf(x)===+query:(x.m.t+' '+x.m.a).toLowerCase().includes(query.toLowerCase()))))
   .sort((a,b)=>(numOf(a)??1e9)-(numOf(b)??1e9)||a.added-b.added);
 const shownList=()=>baseList().filter(SF[settings.sf]||SF.all);
-// Pages follow the Adventure numbers (1–100, 101–200, …); puzzles without a number follow in pages of 100.
-function pagesOf(xs){const P=[],by={},rest=xs.filter(x=>!numOf(x));
+// Sections follow the Adventure numbers (1–100, 101–200, …); puzzles without a number follow in sections of 100.
+function sectionsOf(xs){const P=[],by={},rest=xs.filter(x=>!numOf(x));
   xs.forEach(x=>{const n=numOf(x);if(!n)return;const k=Math.ceil(n/100);if(!by[k])P.push(by[k]={key:'n'+k,label:`${k*100-99}–${k*100}`,items:[]});by[k].items.push(x)});
   const other=P.length?'Other':'';
   for(let j=0;j<rest.length;j+=100)P.push({key:'o'+j/100,label:other&&rest.length<=100?other:`${other} ${j+1}–${Math.min(j+100,rest.length)}`.trim(),items:rest.slice(j,j+100)});
@@ -333,20 +333,19 @@ function renderLib(){
   $('fsum').hidden=!act;$('fsumt').textContent=[{todo:'Unsolved',done:'Solved'}[sf],...filters].filter(Boolean).join(' · ');
   const nx=upNext();$('conth').hidden=$('contl').hidden=!nx||!!query||act;
   if(nx){$('conth').textContent=nx.id===settings.last?'Continue':'Up Next';$('contl').innerHTML=card(nx)}
-  const P=pagesOf(shownList()),i=Math.max(0,P.findIndex(p=>p.key===settings.pg)),pg=P[i];pages=P;pageAt=i;io.disconnect();
+  const P=sectionsOf(shownList()),one=P.length<2;io.disconnect();
   $('welcome').hidden=lib.length>0&&!job?.adv;advUI();
-  $('list').innerHTML=pg?pg.items.map(card).join(''):lib.length?`<li class="empty">${sf==='done'&&!query&&!filters.size?'No solved puzzles yet.':'No puzzles match.'}</li>`:'';
+  $('list').innerHTML=P.length?P.map((p,k)=>(one?'':`<h3 class="ghead sec" id="sec${k}">${p.label}</h3>`)+`<ul class="list">${p.items.map(card).join('')}</ul>`).join('')
+    :lib.length?`<p class="empty">${settings.sf==='done'&&!query&&!filters.size?'No solved puzzles yet.':'No puzzles match.'}</p>`:'';
   $('lv').querySelectorAll('.list svg[data-t]:not([data-t=""])').forEach(el=>io.observe(el));
-  $('pager').hidden=P.length<2;
-  $('pgsel').innerHTML=P.map((p,k)=>`<option value="${k}"${k===i?' selected':''}>${p.label} (${p.items.length})</option>`).join('');
-  $('pgprev').disabled=i===0;$('pgnext').disabled=i===P.length-1;
-  $('pgbot').hidden=i>=P.length-1;if(P[i+1])$('pgbot').textContent=`Next: ${P[i+1].label} ›`;
+  $('idx').hidden=P.length<3;$('lv').classList.toggle('idx',P.length>=3);
+  $('idx').innerHTML=P.map((p,k)=>`<b data-s="${k}" aria-label="${p.label}">${/^\d/.test(p.label)?p.label.split('–')[0]:'#'}</b>`).join('');
 }
-let pages=[],pageAt=0;
+{let on=false;const jump=e=>{const k=document.elementFromPoint(e.clientX,e.clientY)?.closest?.('#idx [data-s]')?.dataset.s;if(k!==undefined)$('sec'+k)?.scrollIntoView({block:'start'})};
+  $('idx').addEventListener('pointerdown',e=>{on=true;$('idx').setPointerCapture(e.pointerId);jump(e)});
+  $('idx').addEventListener('pointermove',e=>{if(on)jump(e)});
+  $('idx').addEventListener('pointerup',()=>on=false);$('idx').addEventListener('pointercancel',()=>on=false)}
 {const lv=$('lv'),nav=lv.querySelector('.nav'),h=$('h1');lv.addEventListener('scroll',()=>nav.classList.toggle('solid',lv.scrollTop>h.offsetTop+h.offsetHeight-nav.offsetHeight),{passive:true})}
-const goPage=(k,top)=>{if(!pages[k])return;settings.pg=pages[k].key;store.set('sp_settings',settings);renderLib();if(top)$('tools').scrollIntoView({block:'start'})};
-$('pgprev').onclick=()=>goPage(pageAt-1);$('pgnext').onclick=()=>goPage(pageAt+1);$('pgbot').onclick=()=>goPage(pageAt+1,true);
-$('pgsel').onchange=e=>goPage(+e.target.value);
 // The puzzle last opened while unsolved, else the first started one, else the first unsolved one this app can play.
 const upNext=()=>{const l=lib.find(x=>x.id===settings.last);if(l&&!l.s?.done)return l;const xs=baseOrder().filter(x=>!x.s?.done&&!x.m.f.includes('Needs SudokuPad'));return xs.find(x=>x.s?.started)||xs[0]};
 const baseOrder=()=>lib.slice().sort((a,b)=>(numOf(a)??1e9)-(numOf(b)??1e9)||a.added-b.added);
