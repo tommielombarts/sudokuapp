@@ -586,12 +586,14 @@ function peers(i){const p=cur.p;if(!p._peers){p._peers=[];const add=g=>g.forEach
 function edit(fn){if(!st.started){st.started=true;showCard(false)}pushUndo();fn();live();if(st.done&&!complete())st.done=false;save();autoSolve();setMsg();draw()}
 function apply(d){
   if(!cur||!sel.size)return;const G=cur.p.given,cells=[...sel].filter(i=>!G[i]);
+  // A digit typed into several empty cells at once becomes a centre mark in each.
+  const m=mode==='digit'&&cells.filter(i=>!st.v[i]).length>1?'centre':mode;
   edit(()=>{
-    if(mode==='digit'){const all=cells.every(i=>st.v[i]===d);cells.forEach(i=>st.v[i]=all?0:d);
+    if(m==='digit'){const all=cells.every(i=>st.v[i]===d);cells.forEach(i=>st.v[i]=all?0:d);
       if(!all&&settings.auto!==false){const ch=String(d%10);cells.forEach(i=>peers(i).forEach(j=>{st.cr[j]=st.cr[j].replace(ch,'');st.ce[j]=st.ce[j].replace(ch,'')}))}}
-    else if(mode==='colour'){const ch=String(d),all=[...sel].every(i=>colsOf(st.co[i]).includes(ch));
+    else if(m==='colour'){const ch=String(d),all=[...sel].every(i=>colsOf(st.co[i]).includes(ch));
       [...sel].forEach(i=>{let k=colsOf(st.co[i]).replace(ch,'');if(!all)k=[...k+ch].sort((a,b)=>(a==='x')-(b==='x')||a.localeCompare(b)).join('');st.co[i]=k})}
-    else{const f=mode==='corner'?'cr':'ce',emp=cells.filter(i=>!st.v[i]),all=emp.every(i=>st[f][i].includes(String(d%10)));
+    else{const f=m==='corner'?'cr':'ce',emp=cells.filter(i=>!st.v[i]),all=emp.every(i=>st[f][i].includes(String(d%10)));
       const ch=String(d%10);emp.forEach(i=>{let s=st[f][i].replace(ch,'');if(!all)s=[...s+ch].sort().join('');st[f][i]=s})}});
 }
 function key(k){
