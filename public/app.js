@@ -303,7 +303,10 @@ function ask(title,action){const d=$('asheet');$('atitle').textContent=title;$('
   return new Promise(ok=>{let r=false;$('aok').onclick=()=>{r=true;shut(d)};$('ano').onclick=()=>shut(d);d.onclose=()=>ok(r);d.showModal()})}
 
 // ---- library ----
-const say=t=>document.querySelectorAll('.impmsg').forEach(e=>e.textContent=t);
+let toastT=0;
+function say(t){const e=$('toast');clearTimeout(toastT);if(!t)return e.hidePopover?.();e.textContent=t;
+  try{e.hidePopover();e.showPopover()}catch{}toastT=setTimeout(()=>e.hidePopover?.(),Math.min(8000,2500+t.length*45))}
+$('toast').onclick=()=>say('');
 let query='';
 const solved=x=>!!x.s?.done,SF={all:()=>true,todo:x=>!solved(x),done:solved};
 const baseList=()=>lib.filter(x=>[...filters].every(f=>x.m.f.includes(f))&&(!query||(/^\d+$/.test(query)?numOf(x)===+query:(x.m.t+' '+x.m.a).toLowerCase().includes(query.toLowerCase()))))
@@ -419,7 +422,7 @@ async function add(text,adv){
   const have=new Set(lib.map(x=>x.src)),all=[...new Set(text.split(/\s+/).filter(Boolean).map(canon))],todo=all.filter(l=>!have.has(l));
   if(!todo.length)return msg(all.length?'Already in your library.':'');
   busy=true;$('imp').disabled=true;
-  let ok=0,off=false,batch=[],flushes=0;const bad=[],q=todo.slice(),show=()=>{job={adv,n:ok+bad.length,of:todo.length};msg(`Downloading ${job.n} of ${job.of}…`);advUI()};
+  let ok=0,off=false,batch=[],flushes=0;const bad=[],q=todo.slice(),show=()=>{job={adv,n:ok+bad.length,of:todo.length};if(!adv)$('imp').textContent=`Adding ${job.n} of ${job.of}…`;advUI()};
   const flush=async()=>{if(!batch.length)return;const b=batch;batch=[];await idb('readwrite',s=>{b.forEach(([x,d])=>s.put(d,x.id))});lib.push(...b.map(([x])=>x));saveIdx();if(++flushes%4===0&&!$('lv').hidden)renderLib()};
   const work=async()=>{while(q.length&&!off){const l=q.shift();
     try{const d=await decode(l),p=parse(rawOf(d),l);batch.push([{id:newId(),src:l,added:Date.now(),m:metaOf(p),s:null},d]);ok++;if(batch.length>=25)await flush()}
@@ -427,7 +430,7 @@ async function add(text,adv){
     show()}};
   show();
   try{await Promise.all([work(),work(),work(),work()]);await flush()}catch{bad.push('could not save to this device')}
-  busy=false;job=null;$('imp').disabled=false;if(off&&!adv)$('links').value=q.join('\n');renderLib();
+  busy=false;job=null;$('imp').disabled=false;$('imp').textContent='Add links';if(off&&!adv)$('links').value=q.join('\n');renderLib();
   msg([ok&&`Added ${ok.toLocaleString('en')}.`,todo.length<all.length&&`${all.length-todo.length} already in your library.`,bad.length&&`Failed ${bad.length}: ${[...new Set(bad)].slice(0,3).join('; ')}`,off&&(adv?`Connection lost with ${q.length.toLocaleString('en')} still to download.`:`Connection lost with ${q.length} to go. They are back in the box: tap Add links again.`)].filter(Boolean).join(' '));
 }
 $('imp').onclick=()=>{const v=$('links').value;$('links').value='';add(v)};

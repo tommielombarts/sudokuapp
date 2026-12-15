@@ -54,7 +54,13 @@ h1{margin:2px 0 10px;font:700 34px/1.2 var(--font);letter-spacing:.01em}
 .adv progress::-webkit-progress-bar{background:var(--fill)}.adv progress::-webkit-progress-value{background:var(--acc)}
 .or{margin:12px 0 0;color:var(--mute);font-size:15px}
 button.link{min-height:0;border-radius:0;background:none;padding:0;color:var(--acct)}
-.impmsg{color:var(--mute);font-size:15px;margin:0 4px 10px}.impmsg:empty{display:none}
+/* A banner that drops in under the top bar and fades; a tap dismisses it */
+#toast{position:fixed;inset:auto;top:calc(env(safe-area-inset-top) + 52px);left:50%;translate:-50% 0;margin:0;width:max-content;max-width:min(560px,calc(100vw - 32px));padding:12px 18px;border:0;border-radius:18px;
+  background:color-mix(in srgb,var(--card2) 92%,transparent);-webkit-backdrop-filter:blur(30px) saturate(1.8);backdrop-filter:blur(30px) saturate(1.8);color:var(--ink);font-size:15px;line-height:1.35;text-align:center;box-shadow:0 8px 30px rgba(0,0,0,.18);
+  transition:opacity 220ms ease-out,scale 220ms ease-out,display 220ms allow-discrete,overlay 220ms allow-discrete}
+#toast:not(:popover-open){opacity:0;scale:.97}
+@starting-style{#toast:popover-open{opacity:0;scale:.97}}
+@media (display-mode:standalone){#toast{top:calc(env(safe-area-inset-top) + 70px)}}
 .search{display:block;position:relative;margin-bottom:14px}.search svg{position:absolute;left:9px;top:50%;translate:0 -50%;color:var(--mute);pointer-events:none}
 #q{width:100%;min-height:40px;font-size:17px;border:0;border-radius:10px;padding:0 10px 0 32px;background:var(--fill)}
 #q::placeholder{color:var(--mute)}
@@ -167,7 +173,6 @@ input[role=switch]:checked{background:#34c759}input[role=switch]:checked::after{
   <dialog id="imppanel" class="sheet" aria-labelledby="imph"><div class="in">
     <div class="drag"><div class="grab"></div>
     <div class="shead"><h2 id="imph">Import</h2><button id="impdone" class="tx"><b>Done</b></button></div></div>
-    <p class="impmsg"></p>
     <h3 class="ghead">Sudoku Adventure</h3>
     <div class="group adv"></div>
     <h3 class="ghead">Your own links</h3>
@@ -175,7 +180,6 @@ input[role=switch]:checked{background:#34c759}input[role=switch]:checked::after{
     <h3 class="ghead">Backup</h3>
     <div class="group row" style="margin-top:0"><button id="exp">Export library</button><button id="rst">Restore</button><input id="rstfile" type="file" accept=".json,application/json" hidden></div>
   </div></dialog>
-  <p class="impmsg" id="impmsg"></p>
   <div id="welcome" class="group welcome" hidden>
     <h2>Start with Sudoku Adventure</h2>
     <div class="adv"></div>
@@ -202,6 +206,7 @@ input[role=switch]:checked{background:#34c759}input[role=switch]:checked::after{
   </div>
 </section>
 <div id="shade"></div>
+<div id="toast" popover="manual" role="status"></div>
 <dialog id="asheet" class="asheet" aria-labelledby="atitle"><div class="agrp"><p id="atitle"></p><button id="aok"></button></div><button id="ano">Cancel</button></dialog>
 <script src="lz-string.min.js"></script>
 <script src="app.js"></script>
