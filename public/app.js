@@ -317,7 +317,7 @@ function pagesOf(xs){const P=[],by={},rest=xs.filter(x=>!numOf(x));
   return P}
 // Previews draw when their card scrolls near the screen; the result is kept until the puzzle's progress changes.
 const sig=x=>x.s?x.s.v.join('')+x.s.co.join(''):'';
-const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){io.unobserve(e.target);thumb(e.target)}}),{rootMargin:'600px 0px'});
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){io.unobserve(e.target);thumb(e.target)}}),{root:$('lv'),rootMargin:'600px 0px'});
 async function thumb(el){const x=lib.find(y=>y.id===el.dataset.t);if(!x)return;
   if(x.th?.sig!==sig(x)){try{const p=x.p||refresh(x,parse(rawOf(await idb('readonly',s=>s.get(x.id))),x.src));x.th={sig:sig(x),...svg(p,x.s,{thumb:1})}}catch{return}}
   el.dataset.t='';el.setAttribute('viewBox',x.th.vb);el.innerHTML=x.th.h}
