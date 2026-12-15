@@ -395,7 +395,38 @@ $('rstfile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!
   catch{say('That file is not a library backup.')}};
 
 // ---- views ----
-function showView(v){const a=$('lv'),b=$('pv'),on=v==='puz'?b:a,off=v==='puz'?a:b;if(!off.hidden||on.hidden){off.hidden=true;on.hidden=false;on.classList.remove('enter-r','enter-l');void on.offsetWidth;on.classList.add(v==='puz'?'enter-r':'enter-l');scrollTo(0,0)}}
+// Screens slide like iOS: a puzzle pushes in from the right over the library, which moves a third of the way left under a shade.
+const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+const EASE='cubic-bezier(.32,.72,0,1)',DUR=350;
+let lvTop=0,noAnim=true;
+const place=x=>{const W=innerWidth;$('pv').style.translate=`${x}px 0`;$('lv').style.translate=`${(x/W-1)*W*.3}px 0`;$('shade').style.opacity=.1*(1-x/W)};
+function showView(v){const a=$('lv'),b=$('pv'),toPuz=v==='puz';
+  if(toPuz?a.hidden&&!b.hidden:b.hidden&&!a.hidden)return;
+  if(toPuz&&!a.hidden)lvTop=a.scrollTop;
+  a.hidden=b.hidden=false;if(toPuz)b.scrollTop=0;else a.scrollTop=lvTop;
+  const done=()=>{(toPuz?a:b).hidden=true;a.style.translate=b.style.translate='';$('shade').style.opacity=0};
+  if(noAnim||reduced()){noAnim=false;return done()}
+  const W=innerWidth,o={duration:DUR,easing:EASE};
+  b.animate([{translate:`${toPuz?W:0}px 0`},{translate:`${toPuz?0:W}px 0`}],o);
+  $('shade').animate([{opacity:toPuz?0:.1},{opacity:toPuz?.1:0}],o);
+  a.animate([{translate:`${toPuz?0:-W*.3}px 0`},{translate:`${toPuz?-W*.3:0}px 0`}],o).onfinish=done}
+// A damped spring with no bounce, seeded with the release velocity (px/ms).
+function spring(from,to,v,step,done){let x=from,vel=v*1000,last=performance.now();const k=400,c=2*Math.sqrt(k);
+  const f=t=>{const dt=Math.min(.032,(t-last)/1000);last=t;vel+=(-k*(x-to)-c*vel)*dt;x+=vel*dt;
+    if(Math.abs(x-to)<.5&&Math.abs(vel)<20){step(to);done?.();return}step(x);requestAnimationFrame(f)};requestAnimationFrame(f)}
+// Velocity over the last 100 ms of moves.
+const tracker=()=>{const pts=[];return{add(e,x){pts.push([e.timeStamp,x]);while(pts.length>2&&e.timeStamp-pts[0][0]>100)pts.shift()},v(){const a=pts[0],b=pts.at(-1);return a&&b&&b[0]>a[0]?(b[1]-a[1])/(b[0]-a[0]):0}}};
+// In the home-screen app a swipe from the left edge goes back, following the finger. Safari tabs keep their own edge swipe.
+const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+{let sw=null;const pv=$('pv');
+  pv.addEventListener('pointerdown',e=>{if(standalone&&e.pointerType!=='mouse'&&e.clientX<=20&&!sw)sw={id:e.pointerId,x:e.clientX,y:e.clientY,on:false,tr:tracker()}});
+  pv.addEventListener('pointermove',e=>{if(!sw||e.pointerId!==sw.id)return;const dx=e.clientX-sw.x,dy=e.clientY-sw.y;
+    if(!sw.on){if(Math.abs(dy)>10&&Math.abs(dy)>dx){sw=null;return}if(dx<10)return;sw.on=true;pv.setPointerCapture(e.pointerId);menu(false);$('lv').hidden=false;$('lv').scrollTop=lvTop}
+    sw.tr.add(e,dx);place(Math.max(0,dx))});
+  const end=e=>{if(!sw||e.pointerId!==sw.id)return;const s=sw;sw=null;if(!s.on)return;
+    const W=innerWidth,x=Math.max(0,e.clientX-s.x),v=s.tr.v(),go=e.type==='pointerup'&&(x>W*.4||v>.4)&&v>-.2;
+    spring(x,go?W:0,v,place,()=>{if(go){noAnim=true;back()}else{$('lv').hidden=true;$('pv').style.translate=$('lv').style.translate='';$('shade').style.opacity=0}})};
+  pv.addEventListener('pointerup',end);pv.addEventListener('pointercancel',end)}
 let routeN=0;
 async function route(){
   const n=++routeN,x=lib.find(y=>y.id===location.hash.slice(1));

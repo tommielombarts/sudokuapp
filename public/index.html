@@ -15,11 +15,11 @@
   --ink:light-dark(#000,#fff);--mute:light-dark(rgba(60,60,67,.6),rgba(235,235,245,.6));--line:light-dark(rgba(60,60,67,.18),rgba(84,84,88,.6));--fill:light-dark(rgba(118,118,128,.12),rgba(118,118,128,.24));
   --seg:light-dark(#fff,#636366);--acc:#ff7a1a;--acct:light-dark(#e0640c,#ff9142);--user:light-dark(#007aff,#0a84ff);--selc:light-dark(rgba(0,122,255,.16),rgba(10,132,255,.3));--sell:light-dark(#007aff,#0a84ff);
   --bad:#ff3b30;--ok:light-dark(#248a3d,#30d158);interpolate-size:allow-keywords;
-  --font:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,"Segoe UI",Roboto,sans-serif}
+  --gut:max(16px,calc((100vw - 568px) / 2));--font:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,"Segoe UI",Roboto,sans-serif}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
+html,body{height:100%;overflow:hidden}
 body{margin:0;background:var(--grp);color:var(--ink);font:17px/1.3 var(--font);overflow-x:clip;-webkit-text-size-adjust:100%;-webkit-font-smoothing:antialiased}
-body:has(#pv:not([hidden])){background:var(--bg)}
 button,textarea,input,select{font:inherit;color:inherit}
 button{min-height:44px;border:0;background:var(--fill);border-radius:12px;padding:0 14px;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:scale 150ms ease-out}
 button:active{scale:.97}
@@ -28,10 +28,12 @@ button:focus-visible,textarea:focus-visible,input:focus-visible,select:focus-vis
 button.on{background:var(--acc);color:#fff}
 button.tx{background:none;color:var(--acct);padding:0 8px;font-size:17px}
 button.ic{background:none;color:var(--acct);padding:0 8px;min-width:44px}
-.view{max-width:600px;margin:0 auto;padding:0 16px calc(16px + env(safe-area-inset-bottom))}
-.view.enter-r{animation:enr 260ms cubic-bezier(.2,.8,.2,1)}.view.enter-l{animation:enl 260ms cubic-bezier(.2,.8,.2,1)}
-@keyframes enr{from{translate:24px 0;opacity:0}}@keyframes enl{from{translate:-24px 0;opacity:0}}
-.nav{position:sticky;top:0;z-index:4;display:flex;align-items:center;gap:2px;min-height:44px;margin:0 -16px;padding:env(safe-area-inset-top) 8px 0;background:color-mix(in srgb,var(--grp) 80%,transparent);-webkit-backdrop-filter:saturate(1.8) blur(20px);backdrop-filter:saturate(1.8) blur(20px)}
+/* Each screen scrolls on its own, so the library keeps its place under a puzzle and both can show while one slides over the other */
+.view{position:fixed;inset:0;overflow-y:auto;overscroll-behavior-y:contain;padding:0 var(--gut) calc(16px + env(safe-area-inset-bottom))}
+#lv{z-index:0;background:var(--grp)}
+#pv{z-index:2;background:var(--bg);touch-action:pan-y;box-shadow:0 0 24px rgba(0,0,0,.18)}
+#shade{position:fixed;inset:0;z-index:1;background:#000;opacity:0;pointer-events:none}
+.nav{position:sticky;top:0;z-index:4;display:flex;align-items:center;gap:2px;min-height:44px;margin:0 calc(-1 * var(--gut));padding:env(safe-area-inset-top) calc(var(--gut) - 8px) 0;background:color-mix(in srgb,var(--grp) 80%,transparent);-webkit-backdrop-filter:saturate(1.8) blur(20px);backdrop-filter:saturate(1.8) blur(20px)}
 #pv .nav{background:color-mix(in srgb,var(--bg) 80%,transparent)}
 /* iOS 26 home-screen apps fade the content about 15pt below the status bar; the nav starts under it */
 @media (display-mode:standalone){.nav{padding-top:calc(env(safe-area-inset-top) + 18px)}}
@@ -129,7 +131,7 @@ input[role=switch]:checked{background:#34c759}input[role=switch]:checked::after{
 .pad .sw i{display:block;width:26px;height:26px;margin:auto;border-radius:50%;background:var(--c);border:1px solid rgba(0,0,0,.15)}
 .won{animation:won 900ms ease-out both}
 @keyframes won{0%{opacity:0}35%{opacity:.55}100%{opacity:0}}
-@media (prefers-reduced-motion:reduce){.view,#card,#menu,.sheet,.sheet::backdrop,.won{animation:none!important}}
+@media (prefers-reduced-motion:reduce){#card,#menu,.sheet,.sheet::backdrop,.won{animation:none!important}}
 </style></head><body>
 <section id="lv" class="view">
   <div class="nav"><button id="editbtn" class="tx" aria-pressed="false">Edit</button><span class="sp"></span><button id="impbtn" class="tx" aria-expanded="false">Import</button></div>
@@ -172,6 +174,7 @@ input[role=switch]:checked{background:#34c759}input[role=switch]:checked::after{
     <div class="pad" id="pad"></div>
   </div>
 </section>
+<div id="shade"></div>
 <script src="lz-string.min.js"></script>
 <script src="app.js"></script>
 </body></html>
