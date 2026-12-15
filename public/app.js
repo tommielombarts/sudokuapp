@@ -304,9 +304,6 @@ function ask(title,action){const d=$('asheet');$('atitle').textContent=title;$('
 
 // ---- library ----
 const say=t=>document.querySelectorAll('.impmsg').forEach(e=>e.textContent=t);
-function status(x){const s=x.s;if(s?.done)return ['done',`Solved · ${clockText(s.t)}`];
-  const f=s?s.v.filter(Boolean).length-x.m.ng:0;
-  return ['',f||s?.t?`${f}/${x.m.nf} filled · ${clockText(s.t||0)}`:'Not started']}
 let query='';
 const solved=x=>!!x.s?.done,SF={all:()=>true,todo:x=>!solved(x),done:solved};
 const baseList=()=>lib.filter(x=>[...filters].every(f=>x.m.f.includes(f))&&(!query||(/^\d+$/.test(query)?numOf(x)===+query:(x.m.t+' '+x.m.a).toLowerCase().includes(query.toLowerCase()))))
@@ -348,8 +345,14 @@ const goPage=(k,top)=>{if(!pages[k])return;settings.pg=pages[k].key;store.set('s
 $('pgprev').onclick=()=>goPage(pageAt-1);$('pgnext').onclick=()=>goPage(pageAt+1);$('pgbot').onclick=()=>goPage(pageAt+1,true);
 $('pgsel').onchange=e=>goPage(+e.target.value);
 $('seg').onclick=e=>{const k=e.target.closest('[data-sf]')?.dataset.sf;if(!k)return;settings.sf=k;store.set('sp_settings',settings);renderLib()};
-const card=x=>{const [cls,txt]=status(x),num=numOf(x),th=x.th?.sig===sig(x)?x.th:null;
-  return `<li><button class="open" data-o="${x.id}"><svg viewBox="${th?th.vb:'0 0 1 1'}" data-t="${th?'':x.id}" aria-hidden="true">${th?th.h:''}</svg><span><b>${num?num+' · ':''}${esc(x.m.t)}</b>${x.m.a?`<span class="by">by ${esc(x.m.a)}</span>`:''}<span class="tags">${x.m.f.filter(f=>!/×/.test(f)).map(f=>`<i>${esc(f)}</i>`).join('')}</span><span class="st ${cls}">${txt}</span></span>${editing?'':'<svg class="chev" viewBox="0 0 9 15" aria-hidden="true"><path d="m1.5 1.5 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'}</button>${editing?`<span class="edits">${x.s?`<button data-r="${x.id}">Reset</button>`:''}<button class="delb" data-d="${x.id}">Delete</button></span>`:''}</li>`};
+// A row: title, then setter and badges in grey; a green tick when solved or the filled count when started.
+const TICK='<svg class="tick" viewBox="0 0 20 20" aria-label="Solved"><path d="m4.5 10.5 3.6 3.6 7.4-8.2" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const CHEV='<svg class="chev" viewBox="0 0 8 14" aria-hidden="true"><path d="m1.5 1.5 5 5.5-5 5.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+function trail(x){const s=x.s;if(s?.done)return TICK;const f=s?s.v.filter(Boolean).length-x.m.ng:0;return f?`<span class="trail" aria-label="${f} of ${x.m.nf} filled">${f}/${x.m.nf}</span>`:''}
+const editBtns=x=>`<span class="edits">${x.s?`<button data-r="${x.id}">Reset</button>`:''}<button class="delb" data-d="${x.id}">Delete</button></span>`;
+const card=x=>{const num=numOf(x),th=x.th?.sig===sig(x)?x.th:null,f=x.m.f.filter(f=>!/×/.test(f)).sort((a,b)=>(b==='Needs SudokuPad')-(a==='Needs SudokuPad'));
+  const sub=[x.m.a,...f].filter(Boolean).map(esc).join(' · ');
+  return `<li><button class="open" data-o="${x.id}"><svg viewBox="${th?th.vb:'0 0 1 1'}" data-t="${th?'':x.id}" aria-hidden="true">${th?th.h:''}</svg><span><b>${num?num+' · ':''}${esc(x.m.t)}</b>${sub?`<span class="sub">${sub}</span>`:''}</span>${trail(x)}${editing?'':CHEV}</button>${editing?editBtns(x):''}</li>`};
 $('chips').onclick=e=>{const f=e.target.closest('[data-f]')?.dataset.f;if(!f)return;filters.has(f)?filters.delete(f):filters.add(f);renderLib()};
 $('q').oninput=e=>{query=e.target.value.trim();renderLib()};
 $('next').onclick=()=>{const x=shownList().find(x=>!x.s?.done&&!x.m.f.includes('Needs SudokuPad'));if(x){pushed=true;location.hash=x.id}else say('Every puzzle in this list is solved.')};
