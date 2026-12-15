@@ -134,7 +134,7 @@ button.link{min-height:0;border-radius:0;background:none;padding:0;color:var(--a
 #clock{font-variant-numeric:tabular-nums;color:var(--mute);font-size:15px;padding:0 6px}
 #back{display:flex;align-items:center;gap:4px;padding:0 8px 0 4px}
 /* Active top-bar icons switch to their filled form */
-.ic .bg{transition:fill 150ms ease-out}.ic.on .bg,#filt.act .bg{fill:currentColor}.ic.on .fg,#filt.act .ln{stroke:var(--bg);fill:var(--bg)}#lv .ic.on .fg,#filt.act .ln{stroke:var(--grp)}
+.ic .bg{transition:fill 150ms ease-out}.ic.on .bg,.ic.act .bg{fill:currentColor}.ic.on .fg,.ic.act .fg{stroke:var(--bg);fill:var(--bg)}#lv .ic.on .fg,#lv .ic.act .fg{stroke:var(--grp);fill:var(--grp)}
 #menu{width:min(330px,calc(100% - 16px))}
 #menu button{border-radius:0;background:none;text-align:left;padding:0 16px;min-height:46px}#menu button:active{scale:1;background:var(--fill)}
 #menu .delb{color:var(--bad)}
@@ -181,7 +181,7 @@ input[role=switch]:checked{background:#34c759}input[role=switch]:checked::after{
 @media (prefers-reduced-motion:reduce){#card,#won,.pop,.sheet,.sheet::backdrop,.asheet,.asheet::backdrop,.won{animation:none!important}}
 </style></head><body>
 <section id="lv" class="view">
-  <div class="nav"><button id="editbtn" class="tx" aria-pressed="false">Edit</button><span class="ntitle" aria-hidden="true">Sudoku</span><span class="sp"></span><button id="filt" class="ic" aria-label="Filter" aria-expanded="false" hidden><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><circle class="bg" cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path class="ln" d="M7.5 9h9M9.5 12.5h5M11 16h2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button><button id="impbtn" class="ic" aria-label="Import" aria-expanded="false"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M12 4.5v15M4.5 12h15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+  <div class="nav"><button id="editbtn" class="tx" aria-pressed="false">Edit</button><span class="ntitle" aria-hidden="true">Sudoku</span><span class="sp"></span><button id="filt" class="ic" aria-label="Filter" aria-expanded="false" hidden><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><circle class="bg" cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path class="fg" d="M7.5 9h9M9.5 12.5h5M11 16h2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button><button id="impbtn" class="ic" aria-label="Import" aria-expanded="false"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M12 4.5v15M4.5 12h15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
     <div id="fmenu" class="pop" role="menu" hidden></div></div>
   <h1 id="h1">Sudoku</h1>
   <dialog id="imppanel" class="sheet" aria-labelledby="imph"><div class="in">
