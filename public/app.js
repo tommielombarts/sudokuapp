@@ -378,7 +378,6 @@ const upNext=()=>{const l=lib.find(x=>x.id===settings.last);if(l&&!l.s?.done&&ba
 const baseOrder=()=>lib.slice().sort((a,b)=>(numOf(a)??1e9)-(numOf(b)??1e9)||a.added-b.added);
 const fmenu=on=>{$('fmenu').hidden=!on;$('filt').classList.toggle('on',on);$('filt').setAttribute('aria-expanded',on)};
 $('filt').onclick=()=>fmenu($('fmenu').hidden);
-addEventListener('pointerdown',e=>{if(!$('fmenu').hidden&&!e.target.closest('#fmenu,#filt'))fmenu(false)});
 $('fmenu').onclick=e=>{const b=e.target.closest('button');if(!b)return;const {sf,f}=b.dataset;
   if(sf){settings.sf=sf;store.set('sp_settings',settings)}else filters.has(f)?filters.delete(f):filters.add(f);renderLib()};
 $('fclear').onclick=()=>{settings.sf='all';store.set('sp_settings',settings);filters.clear();renderLib()};
@@ -560,7 +559,12 @@ const menu=on=>{if(on)$('wrongrow').hidden=!cur?.p.solution;$('menu').hidden=!on
 // Three switches for all puzzles: rule conflicts, digits that differ from the solution, and removing pencil marks a placed digit rules out (on unless switched off).
 $('live').checked=!!settings.live;$('wrong').checked=!!settings.wrong;$('auto').checked=settings.auto!==false;
 ['live','wrong','auto'].forEach(k=>$(k).onchange=e=>{settings[k]=e.target.checked;store.set('sp_settings',settings);if(cur){live();draw()}});
-addEventListener('pointerdown',e=>{if(!$('menu').hidden&&!e.target.closest('#menu,#more'))menu(false)});
+// A tap outside an open menu only closes it, as on iOS: the tap goes no further.
+let swallow=false;
+addEventListener('pointerdown',e=>{swallow=false;const m=!$('menu').hidden&&!e.target.closest('#menu,#more'),f=!$('fmenu').hidden&&!e.target.closest('#fmenu,#filt');
+  if(m||f){if(m)menu(false);if(f)fmenu(false);swallow=true;e.stopPropagation()}},true);
+addEventListener('pointerup',e=>{if(swallow)e.stopPropagation()},true);
+addEventListener('click',e=>{if(swallow){swallow=false;e.stopPropagation();e.preventDefault()}},true);
 {let down=null;const pv=$('pv');
   pv.addEventListener('pointerdown',e=>{down=e.target.closest('button')});
   pv.addEventListener('pointerup',e=>{const b=e.target.closest('button');if(b&&b===down&&(e.pointerType!=='mouse'||e.button===0))press(b);down=null});
