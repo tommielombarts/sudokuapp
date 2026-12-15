@@ -683,10 +683,13 @@ function check(){
   say(n?`${plural(n,'cell')} ${n===1?'breaks':'break'} a rule, marked in red. This puzzle has no solution to compare with.`:`No rule conflicts so far: ${filled} of ${open} cells filled. This puzzle has no solution to compare with.`);
 }
 // selection by pointer drag
-const sv=$('board');let drag=false,adding=true;
+const sv=$('board');let drag=false,adding=true,lastTap={i:-1,t:0};
 const cellAt=e=>{const b=sv.getBoundingClientRect(),{R,C,vb:[vx,vy,vw,vh],play}=cur.p,x=Math.floor(vx+(e.clientX-b.left)/b.width*vw),y=Math.floor(vy+(e.clientY-b.top)/b.height*vh);
   return x>=0&&y>=0&&x<C&&y<R&&play[y*C+x]?y*C+x:null};
 sv.addEventListener('pointerdown',e=>{if(!cur)return;const i=cellAt(e);if(i===null)return;drag=true;
+  // A double tap on a digit selects every cell holding that digit.
+  const dbl=lastTap.i===i&&e.timeStamp-lastTap.t<350,d=st.v[i]%10;lastTap={i,t:e.timeStamp};
+  if(dbl&&st.v[i]&&!(e.ctrlKey||e.metaKey||e.shiftKey)){sel.clear();st.v.forEach((x,j)=>{if(x&&x%10===d)sel.add(j)});drag=false;lastTap.i=-1;draw();return}
   if(!(e.ctrlKey||e.metaKey||e.shiftKey)){if(sel.size===1&&sel.has(i)){sel.clear();drag=false;draw();return}sel.clear()}
   adding=!sel.has(i)||!(e.ctrlKey||e.metaKey);adding?sel.add(i):sel.delete(i);draw()});
 sv.addEventListener('pointermove',e=>{if(!drag)return;const i=cellAt(e);if(i!==null&&sel.has(i)!==adding){adding?sel.add(i):sel.delete(i);draw()}});
