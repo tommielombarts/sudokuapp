@@ -295,9 +295,12 @@ async function init(){
 const shut=d=>{if(!d.open||d.dataset.closing)return;if(reduced())return d.close();d.dataset.closing=1;const o={duration:220,easing:'cubic-bezier(.4,0,1,1)'};
   try{d.animate([{opacity:1},{opacity:0}],{...o,pseudoElement:'::backdrop'})}catch{}
   d.animate([{translate:'0 0'},{translate:'0 100%'}],o).onfinish=()=>{delete d.dataset.closing;d.close()}};
+// A tap on the dim backdrop closes a sheet only when the press also began there: the tap that opened it must not close it.
+const onBackdrop=(d,fn)=>{let down=false;d.addEventListener('pointerdown',e=>down=e.target===d);d.addEventListener('click',e=>{if(down&&e.target===d)fn();down=false})};
+onBackdrop($('asheet'),()=>shut($('asheet')));
 // An iOS action sheet with one red action and Cancel; resolves true when the action is chosen.
 function ask(title,action){const d=$('asheet');$('atitle').textContent=title;$('aok').textContent=action;
-  return new Promise(ok=>{let r=false;$('aok').onclick=()=>{r=true;shut(d)};$('ano').onclick=()=>shut(d);d.onclick=e=>{if(e.target===d)shut(d)};d.onclose=()=>ok(r);d.showModal()})}
+  return new Promise(ok=>{let r=false;$('aok').onclick=()=>{r=true;shut(d)};$('ano').onclick=()=>shut(d);d.onclose=()=>ok(r);d.showModal()})}
 
 // ---- library ----
 const say=t=>document.querySelectorAll('.impmsg').forEach(e=>e.textContent=t);
@@ -355,9 +358,18 @@ $('list').onclick=e=>{const o=e.target.closest('[data-o]')?.dataset.o,d=e.target
   if(r)resetLib(r);if(d)delLib(d)};
 const resetLib=async id=>{const x=lib.find(y=>y.id===id);if(x&&await ask(`All progress and the timer for “${x.m.t}” will be cleared.`,'Reset Puzzle')){x.s=null;localStorage.removeItem('sp_s_'+x.id);delete hist[x.id];renderLib()}};
 const delLib=async id=>{const x=lib.find(y=>y.id===id);if(x&&await ask(`“${x.m.t}” and its progress will be deleted from this device.`,'Delete Puzzle')){lib=lib.filter(y=>y.id!==id);saveIdx();localStorage.removeItem('sp_s_'+id);idb('readwrite',s=>s.delete(id));renderLib()}};
-const impPanel=open=>{const d=$('imppanel');if(open&&!d.open){advUI();d.showModal()}else if(!open&&d.open)d.close();$('impbtn').setAttribute('aria-expanded',open)};
+const impPanel=open=>{const d=$('imppanel');if(open&&!d.open){advUI();d.showModal()}else if(!open)shut(d);$('impbtn').setAttribute('aria-expanded',open)};
 $('impbtn').onclick=()=>impPanel(true);$('impdone').onclick=()=>impPanel(false);
-$('imppanel').onclick=e=>{if(e.target===e.currentTarget)impPanel(false)};$('imppanel').onclose=()=>$('impbtn').setAttribute('aria-expanded',false);
+onBackdrop($('imppanel'),()=>impPanel(false));$('imppanel').onclose=()=>$('impbtn').setAttribute('aria-expanded',false);
+// The sheet follows a finger pulled down by its top bar and closes past a third of its height or on a flick.
+{const d=$('imppanel');let g=null;
+  d.addEventListener('pointerdown',e=>{if(e.target.closest('.drag')&&!e.target.closest('button'))g={id:e.pointerId,y:e.clientY,on:false,tr:tracker(),h:d.offsetHeight}});
+  d.addEventListener('pointermove',e=>{if(!g||e.pointerId!==g.id)return;const dy=e.clientY-g.y;
+    if(!g.on){if(dy<8)return;g.on=true;d.setPointerCapture(e.pointerId)}
+    g.tr.add(e,dy);d.style.translate=`0 ${Math.max(0,dy)}px`});
+  const end=e=>{if(!g||e.pointerId!==g.id)return;const s=g;g=null;if(!s.on)return;const y=Math.max(0,e.clientY-s.y),v=s.tr.v(),go=e.type==='pointerup'&&(y>s.h/3||v>.5)&&v>-.2;
+    spring(y,go?s.h:0,v,x=>d.style.translate=`0 ${x}px`,()=>{if(go){d.close();impPanel(false)}d.style.translate=''})};
+  d.addEventListener('pointerup',end);d.addEventListener('pointercancel',end)}
 $('pastebtn').onclick=()=>{impPanel(true);$('links').focus()};
 $('editbtn').onclick=()=>{editing=!editing;$('editbtn').textContent=editing?'Done':'Edit';$('editbtn').style.fontWeight=editing?600:'';$('editbtn').setAttribute('aria-pressed',editing);renderLib()};
 // SudokuPad links are kept in one form, so the same puzzle is never added twice: no beta host, no query except the nogrid setting.

@@ -93,6 +93,7 @@ button.link{min-height:0;border-radius:0;background:none;padding:0;color:var(--a
 @keyframes sheetin{from{translate:0 100%}}@keyframes fade{from{opacity:0}}
 .sheet .in{padding:6px 16px calc(24px + env(safe-area-inset-bottom))}
 .grab{width:36px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 4px}
+.drag{touch-action:none;cursor:grab;margin:-6px -16px 0;padding:6px 16px 0}
 .shead{display:flex;align-items:center;margin:0 -8px 12px}.shead h2{flex:1;margin:0 0 0 8px;font-size:17px;font-weight:600}
 .sheet .group{background:var(--card2)}
 .sheet textarea{width:100%;min-height:96px;font-size:16px;border:0;border-radius:10px;padding:10px;background:var(--fill);resize:vertical}
@@ -154,8 +155,8 @@ input[role=switch]:checked{background:#34c759}input[role=switch]:checked::after{
   <div class="nav"><button id="editbtn" class="tx" aria-pressed="false">Edit</button><span class="ntitle" aria-hidden="true">Sudoku</span><span class="sp"></span><button id="impbtn" class="tx" aria-expanded="false">Import</button></div>
   <h1 id="h1">Sudoku</h1>
   <dialog id="imppanel" class="sheet" aria-labelledby="imph"><div class="in">
-    <div class="grab"></div>
-    <div class="shead"><h2 id="imph">Import</h2><button id="impdone" class="tx"><b>Done</b></button></div>
+    <div class="drag"><div class="grab"></div>
+    <div class="shead"><h2 id="imph">Import</h2><button id="impdone" class="tx"><b>Done</b></button></div></div>
     <p class="impmsg"></p>
     <h3 class="ghead">Sudoku Adventure</h3>
     <div class="group adv"></div>
