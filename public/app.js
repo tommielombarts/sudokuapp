@@ -10,15 +10,26 @@ let settings=store.get('sp_settings',{}),editing=false,lib=store.get('sp_lib',[]
 const saveLib=()=>store.set('sp_lib',lib.map(({p,...x})=>x.raw?x:{p,...x}));
 
 // ---- decoding ----
-const fpuz=d=>{const j=LZString.decompressFromBase64(decodeURIComponent(d));if(!j)throw Error('f-puzzles data did not decompress');return JSON.parse(j)};
-const scl=d=>{const j=LZString.decompressFromBase64(decodeURIComponent(d));
-  if(j){try{return {...JSON.parse(j),_scl:1}}catch{}}
-  throw Error('SudokuPad native (scl) puzzle: its compact format is not supported yet')};
+const lzj=d=>{const j=LZString.decompressFromBase64(decodeURIComponent(d));if(!j)throw Error('Puzzle data did not decompress');return j};
+const fpuz=d=>JSON.parse(lzj(d));
+// SudokuPad's packed scl JSON: unquoted keys, single quotes, short key names and colours without '#'.
+const SCLKEYS={c:'color',ca:'cages',ct:'center',c1:'borderColor',c2:'backgroundColor',ce:'cells',cs:'cellSize',a:'arrows',o:'overlays',u:'underlays',w:'width',h:'height',v:'value',vd:'videos',l:'lines',r:'rounded',re:'regions',fs:'fontSize',th:'thickness',hl:'headLength',wp:'wayPoints',t:'title',te:'text',d:'duration',d2:'d'};
+function sclJson(s){
+  try{return JSON.parse(s)}catch{}
+  if(!s.includes('"'))s=s.replace(/\\'/g,'’').replace(/'/g,'"').replace(/’/g,"'");
+  const strs=[];s=s.replace(/"(?:[^"\\]|\\.)*"/g,m=>(strs.push(m),`"\u0000${strs.length-1}"`));
+  s=s.replace(/([,{[])([a-zA-Z0-9]+):/g,'$1"$2":').replace(/([,[])(?=[,\]])/g,'$1{}')
+    .replace(/:f(?=[,}\]])/g,':false').replace(/:t(?=[,}\]])/g,':true').replace(/:#0(?=[,}\]])/g,':"#000000"').replace(/:#F(?=[,}\]])/g,':"#FFFFFF"')
+    .replace(/:([0-9a-fA-F]{6})(?=[,}\]])/g,':"#$1"').replace(/"\u0000(\d+)"/g,(_,i)=>strs[i]);
+  const fix=o=>{if(Array.isArray(o))return o.map(fix);if(o&&typeof o==='object'){const r={};for(const k in o)r[SCLKEYS[k]||k]=fix(o[k]);return r}return typeof o==='string'&&/^[0-9a-fA-F]{6}$/.test(o)?'#'+o:o};
+  return fix(JSON.parse(s));
+}
+const scl=d=>({...sclJson(lzj(d)),_scl:1});
 async function decode(link){
   if(/^[0-9.]{81}$/.test(link)){const g=[...Array(9)].map((_,r)=>[...Array(9)].map((_,c)=>{const v=+link[r*9+c]||0;return v?{value:v,given:true}:{}}));return {raw:{size:9,title:'Pasted grid',grid:g},long:''}}
   let m=/[?&]load=([^&\s]+)/.exec(link)||/sudokupad\.app\/(?:sudoku\/)?fpuzzles([^?\s#]+)/.exec(link);
   if(m)return {raw:fpuz(m[1]),long:link};
-  m=/sudokupad\.app\/(?:sudoku\/)?scl([^?\s#]+)/.exec(link);
+  m=/sudokupad\.app\/(?:sudoku\/)?(?:scl|ctc)([^?\s#]+)/.exec(link);
   if(m)return {raw:scl(m[1]),long:link};
   m=/sudokupad\.app\/(?:sudoku\/)?([^?\s#]+)/.exec(link);
   if(m){let r;try{r=await fetch('api/puzzle/'+m[1])}catch{throw Error(navigator.onLine?'Could not reach SudokuPad':'You’re offline: short links need a connection')}
@@ -30,38 +41,111 @@ async function decode(link){
     throw Error(`Unknown data format for ${m[1]}`)}
   throw Error('Unrecognised link');
 }
-const KEYF={killercage:'Killer',thermometer:'Thermo',arrow:'Arrow',renban:'Renban',whispers:'Whispers',palindrome:'Palindrome',betweenline:'Between lines',difference:'Kropki',ratio:'Kropki',xv:'XV',littlekillersum:'Little killer',odd:'Odd/even',even:'Odd/even',antiking:'Anti-king',antiknight:'Anti-knight',nonconsecutive:'Nonconsecutive'};
-const RULEF=[[/region sum/i,'Region sum'],[/sequence line/i,'Sequence lines'],[/outside/i,'Outside'],[/sandwich/i,'Sandwich'],[/skyscraper/i,'Skyscraper'],[/entropic/i,'Entropic'],[/zipper/i,'Zipper'],[/nabner/i,'Nabner'],[/anti-?king/i,'Anti-king'],[/anti-?knight/i,'Anti-knight'],[/irregular/i,'Irregular']];
-function norm(p){
-  const n=p.size||(p.grid&&p.grid.length)||9;
-  const given=[],reg=[];let irregular=false;
-  for(let r=0;r<n;r++)for(let c=0;c<n;c++){const x=p.grid?.[r]?.[c]||{};given.push(x.given&&x.value?+x.value:0);reg.push(x.region??null);if(x.region!=null)irregular=true}
-  const box=n===9?[3,3]:n===6?[2,3]:n===4?[2,2]:[n,1];
-  for(let i=0;i<n*n;i++)if(reg[i]===null){const r=i/n|0,c=i%n;reg[i]=(r/box[0]|0)*(n/box[1])+(c/box[1]|0)}
-  const cells=a=>(a||[]).map(rc).filter(Boolean);
-  const lines=(k)=>(p[k]||[]).flatMap(o=>(o.lines||[]).map(cells));
-  const known=['size','title','author','ruleset','grid','solution','killercage','thermometer','arrow','renban','whispers','palindrome','betweenline','difference','ratio','xv','littlekillersum','odd','even','text','line','antiking','antiknight','nonconsecutive','disabledlogic','truecandidatesoptions','_scl'];
-  const lk=(p.littlekillersum||[]).map(o=>({at:rc(o.cell||''),dir:o.direction||'',v:o.value||'',c:cells(o.cells)})).filter(o=>o.at);
-  const texts=(p.text||[]).flatMap(o=>cells(o.cells).map(c=>[c,o.value||'',o.size||.5,/^#0{3}(0{3})?$/.test(o.fontC||'#000')?'currentColor':o.fontC]));
-  const outside=[...lk.map(o=>o.at),...texts.map(t=>t[0])].some(([r,c])=>r<0||c<0||r>=n||c>=n);
-  const rules=p.ruleset||'';
-  const feats=new Set([`${n}×${n}`]);
-  for(const k in KEYF)if(p[k]===true||p[k]?.length)feats.add(KEYF[k]);
+
+// ---- puzzle model ----
+// Both formats become {R,C,given,play,reg,groups,chk,u,o,vb,labels,...}: groups never repeat a digit, chk holds the variant checks by type,
+// u and o are the static SVG drawn under and over the grid lines.
+const KEYF={killercage:'Killer',thermometer:'Thermo',arrow:'Arrow',renban:'Renban',whispers:'Whispers',palindrome:'Palindrome',betweenline:'Between lines',difference:'Kropki',ratio:'Kropki',xv:'XV',littlekillersum:'Little killer',odd:'Odd/even',even:'Odd/even',antiking:'Anti-king',antiknight:'Anti-knight',nonconsecutive:'Nonconsecutive',regionsumline:'Region sum',entropicline:'Entropic',sandwichsum:'Sandwich',xsum:'X-sums',quadruple:'Quadruple','diagonal+':'Diagonal','diagonal-':'Diagonal',extraregion:'Extra region',clone:'Clone',modularline:'Modular'};
+const RULEF=[[/killer/i,'Killer'],[/thermo/i,'Thermo'],[/\barrows?\b/i,'Arrow'],[/kropki|white dot|black dot/i,'Kropki'],[/whisper/i,'Whispers'],[/renban/i,'Renban'],[/\bXV\b|\bX and V\b/,'XV'],[/little killer/i,'Little killer'],[/between line/i,'Between lines'],[/palindrom/i,'Palindrome'],[/\bodd\b[^.]*\beven\b|\beven\b[^.]*\bodd\b/i,'Odd/even'],[/parity/i,'Parity'],
+  [/region sum/i,'Region sum'],[/sequence line/i,'Sequence lines'],[/\boutside\b/i,'Outside'],[/sandwich/i,'Sandwich'],[/skyscraper/i,'Skyscraper'],[/entropic/i,'Entropic'],[/zipper/i,'Zipper'],[/nabner/i,'Nabner'],[/modular/i,'Modular'],[/x-?sums?\b/i,'X-sums'],[/quadruple/i,'Quadruple'],
+  [/anti-?king/i,'Anti-king'],[/anti-?knight/i,'Anti-knight'],[/nonconsecutive|non-consecutive/i,'Nonconsecutive'],[/irregular/i,'Irregular']];
+const NEED=[[/\bfog\b/i,'fog of war'],[/chaos construction|divide the grid into/i,'drawing regions'],[/\bdraw\b[^.]{0,60}\b(loops?|paths?|snakes?|lines?|regions?|walls?|fences?)\b/i,'drawing lines'],[/\bshade (some|each|one|a|an|the|every|\d+)\b/i,'shading cells']];
+const NOROWCOL=/(sudoku )?rules (do not|don['’]t) apply|somedoku|suguru|(may|can) repeat in (rows|columns)/i,NOREG=/latin square|chaos construction|divide the grid into/i;
+const META=/^\s*(title|author|rules|solution|msgcorrect|msgincorrect|msgpartial)\s*:\s*([\s\S]*)$/i;
+function finish(p,rules,feats,need){
+  rules=rules.normalize('NFKC');
   RULEF.forEach(([re,l])=>re.test(rules)&&feats.add(l));
-  if(irregular)feats.add('Irregular');
-  return {n,given,reg,title:p.title||'Untitled',author:p.author||'',rules,pad:outside?1:.05,feats:[...feats],
-    solution:p.solution&&p.solution.length===n*n?p.solution.map(Number):null,
-    cages:(p.killercage||[]).map(o=>({c:cells(o.cells),v:o.value||''})),
-    thermos:lines('thermometer'),betweens:lines('betweenline'),arrows:(p.arrow||[]).map(o=>({b:cells(o.cells),l:(o.lines||[]).map(cells)})),
-    lns:[...lines('renban').map(l=>[l,'#c77dff']),...lines('whispers').map(l=>[l,'#45c46b']),...lines('palindrome').map(l=>[l,'#9aa5b1']),...(p.line||[]).flatMap(o=>(o.lines||[]).map(l=>[cells(l),o.outlineC||'#9aa5b1',o.width]))],
-    dots:[...(p.difference||[]).map(o=>[cells(o.cells),0,+o.value||1]),...(p.ratio||[]).map(o=>[cells(o.cells),1,+o.value||2])],
-    ren:lines('renban'),wh:lines('whispers'),pal:lines('palindrome'),plain:(p.line||[]).flatMap(o=>(o.lines||[]).map(cells)),
-    glob:{king:!!p.antiking||/anti-?king/i.test(rules),knight:!!p.antiknight||/anti-?knight/i.test(rules),noncon:!!p.nonconsecutive,seq:/sequence line/i.test(rules),rsum:/region sum/i.test(rules)},
-    xv:(p.xv||[]).map(o=>[cells(o.cells),o.value||'']),
-    odd:cells((p.odd||[]).map(o=>o.cell)),even:cells((p.even||[]).map(o=>o.cell)),lk,texts,
-    unsupported:Object.keys(p).filter(k=>!known.includes(k)&&p[k]&&(!Array.isArray(p[k])||p[k].length))};
+  if(!need)for(const [re,l] of NEED)if(re.test(rules)){need=l;break}
+  let r0=1e9,r1=-1,c0=1e9,c1=-1;const hasReg=p.reg.some(g=>g!=null);p.play.forEach((x,i)=>{if(!(hasReg?p.reg[i]!=null:x))return;const r=i/p.C|0,c=i%p.C;r0=Math.min(r0,r);r1=Math.max(r1,r);c0=Math.min(c0,c);c1=Math.max(c1,c)});
+  const sz=`${r1-r0+1}×${c1-c0+1}`;
+  const G={};p.reg.forEach((g,i)=>{if(g==null)return;const r=i/p.C|0,c=i%p.C,x=G[g]=G[g]||{n:0,r0:r,r1:r,c0:c,c1:c};x.n++;x.r0=Math.min(x.r0,r);x.r1=Math.max(x.r1,r);x.c0=Math.min(x.c0,c);x.c1=Math.max(x.c1,c)});
+  if(Object.values(G).some(x=>x.n!==(x.r1-x.r0+1)*(x.c1-x.c0+1)))feats.add('Irregular');
+  if(need)feats.add('Needs SudokuPad');
+  p.rules=rules;p.need=need||'';p.feats=[sz,...[...feats].filter(f=>!/×/.test(f))];
+  return p;
 }
-lib.forEach(x=>{if(x.raw)x.p=norm(x.raw)});
+const solArr=(a,N)=>{if(!a||a.length!==N)return {sol:null};const s=[...a].map(x=>String(x));
+  const sol=s.map(x=>/^[1-9]$/.test(x)?+x:0);return {sol:sol.some(Boolean)?sol:null,zero:s.includes('0'),letters:s.some(x=>/^[a-z]$/i.test(x))}};
+function norm(p){
+  const n=p.size||(p.grid&&p.grid.length)||9,N=n*n,C=n;
+  const given=[],reg=[];
+  for(let r=0;r<n;r++)for(let c=0;c<n;c++){const x=p.grid?.[r]?.[c]||{};given.push(x.given&&x.value?+x.value:0);reg.push(x.region??null)}
+  const box=n===9?[3,3]:n===6?[2,3]:n===4?[2,2]:n===8?[2,4]:[n,1];
+  for(let i=0;i<N;i++)if(reg[i]===null){const r=i/n|0,c=i%n;reg[i]=(r/box[0]|0)*(n/box[1])+(c/box[1]|0)}
+  const cells=a=>(a||[]).map(rc).filter(Boolean),inG=([r,c])=>r>=0&&c>=0&&r<n&&c<n,id=([r,c])=>r*n+c,ids=a=>cells(a).filter(inG).map(id);
+  const lines=k=>(p[k]||[]).flatMap(o=>(o.lines||[]).map(cells));
+  const meta={};const gcages=(p.cage||[]).filter(o=>{const m=META.exec(String(o.value??''));if(m){meta[m[1].toLowerCase()]=m[2];return false}return true});
+  const known=['size','title','author','ruleset','grid','solution','killercage','thermometer','arrow','renban','whispers','palindrome','betweenline','difference','ratio','xv','littlekillersum','odd','even','text','line','antiking','antiknight','nonconsecutive','disabledlogic','truecandidatesoptions','_scl',
+    'cage','circle','rectangle','diagonal+','diagonal-','quadruple','sandwichsum','xsum','regionsumline','entropicline','modularline','doublearrow','extraregion','clone','negative','disjointgroups','successMessage'];
+  const lk=(p.littlekillersum||[]).map(o=>({at:rc(o.cell||''),dir:o.direction||'',v:o.value||'',c:cells(o.cells)})).filter(o=>o.at);
+  const outs=[...(p.sandwichsum||[]),...(p.xsum||[])].map(o=>[rc(o.cell||''),o.value||'']).filter(o=>o[0]);
+  const texts=(p.text||[]).flatMap(o=>cells(o.cells).map(c=>[c,o.value||'',o.size||.5,o.fontC||'#000']));
+  const outside=[...lk.map(o=>o.at),...outs.map(o=>o[0]),...texts.map(t=>t[0])].some(c=>!inG(c));
+  const rules=p.ruleset||meta.rules||'';
+  const feats=new Set();
+  for(const k in KEYF)if(p[k]===true||p[k]?.length)feats.add(KEYF[k]);
+  const S=solArr(p.solution||(meta.solution&&[...meta.solution.replace(/\s/g,'')]),N);
+  const cages=(p.killercage||[]).map(o=>({c:cells(o.cells),v:o.value||''}));
+  const rows=[...Array(n)].map((_,r)=>[...Array(n)].map((_,c)=>r*n+c)),cols=rows.map((_,c)=>rows.map((_,r)=>r*n+c));
+  const R={};reg.forEach((g,i)=>(R[g]=R[g]||[]).push(i));
+  const rulesN=rules.normalize('NFKC'),plain=(p.line||[]).flatMap(o=>(o.lines||[]).map(cells));
+  const L=k=>lines(k).map(l=>l.filter(inG).map(id));
+  const chk={
+    killer:cages.map(o=>({c:o.c.filter(inG).map(id),v:o.v})),lk:lk.map(o=>({c:o.c.filter(inG).map(id),v:o.v})),
+    thermo:L('thermometer'),arrow:(p.arrow||[]).map(o=>({b:ids(o.cells),l:(o.lines||[]).map(l=>ids(l))})),
+    kropki:[...(p.difference||[]).map(o=>[...ids(o.cells),0,+o.value||1]),...(p.ratio||[]).map(o=>[...ids(o.cells),1,+o.value||2])].filter(a=>a.length===4),
+    xv:(p.xv||[]).map(o=>[...ids(o.cells),o.value||'']).filter(a=>a.length===3&&/^[XV]$/.test(a[2])),
+    odd:ids((p.odd||[]).map(o=>o.cell)),even:ids((p.even||[]).map(o=>o.cell)),between:L('betweenline'),
+    renban:L('renban'),whisper:L('whispers'),wgap:+(/whisper[\s\S]{0,200}?(?:at least|difference of|differ by)\s+(?:at least\s+)?(\d)/i.exec(rulesN)||[])[1]||5,pal:L('palindrome'),
+    seq:/sequence line/i.test(rulesN)?plain.map(l=>l.filter(inG).map(id)):[],
+    rsum:[...L('regionsumline'),...(/region sum/i.test(rulesN)?plain.map(l=>l.filter(inG).map(id)):[])],
+    king:!!p.antiking||/anti-?king/i.test(rulesN),knight:!!p.antiknight||/anti-?knight/i.test(rulesN),noncon:!!p.nonconsecutive,
+    diag:[p['diagonal+']&&rows.map((_,r)=>(n-1-r)*n+r),p['diagonal-']&&rows.map((_,r)=>r*n+r)].filter(Boolean),
+    extra:(p.extraregion||[]).map(o=>ids(o.cells))};
+  const P=outside?1:.05;
+  const q={fmt:'fpuz',R:n,C,n,given,reg,play:Array(N).fill(true),title:p.title||meta.title||'Untitled',author:p.author||meta.author||'',
+    vb:[-P,-P,n+2*P,n+2*P],solution:S.sol,cages,chk,
+    groups:[...(NOROWCOL.test(rulesN)?[]:[...rows,...cols]),...(NOREG.test(rulesN)?[]:Object.values(R).filter(g=>g.length===n)),...chk.killer.map(o=>o.c)],
+    unsupported:Object.keys(p).filter(k=>!known.includes(k)&&p[k]&&(!Array.isArray(p[k])||p[k].length))};
+  fpuzLayers(q,p,{cells,lk,outs,texts,gcages});
+  return finish(q,rules,feats,S.letters?'letters':S.zero?'the digit 0':'');
+}
+function normScl(j,src=''){
+  const R=j.cells?.length||9,C=Math.max(1,...(j.cells||[]).map(r=>r?.length||0)),N=R*C,cs=+j.cellSize||64;
+  const ok=a=>Array.isArray(a)&&a.length===2&&Number.isFinite(+a[0])&&Number.isFinite(+a[1]),inG=([r,c])=>r>=0&&c>=0&&r<R&&c<C,id=([r,c])=>r*C+c;
+  const meta={...(j.metadata||{})},cages=[];
+  (j.cages||[]).forEach(cg=>{if(!(cg.cells||[]).some(ok)){const m=META.exec(String(cg.value??''));if(m&&meta[m[1].toLowerCase()]===undefined)meta[m[1].toLowerCase()]=m[2];return}cages.push({...cg,ids:cg.cells.filter(ok).filter(inG).map(id)})});
+  const given=Array(N).fill(0),texts=[];
+  (j.cells||[]).forEach((row,r)=>(row||[]).forEach((x,c)=>{const v=x?.value;if(v==null||v==='')return;/^[1-9]$/.test(String(v))?given[r*C+c]=+v:texts.push([r,c,v])}));
+  const regs=(j.regions||[]).map(g=>(g||[]).filter(ok).filter(inG).map(id)).filter(g=>g.length);
+  const reg=Array(N).fill(null);regs.forEach((g,k)=>g.forEach(i=>reg[i]=k));
+  const rowcol=cages.filter(c=>c.type==='rowcol').map(c=>c.ids);
+  const solS=String(meta.solution||'').replace(/\s/g,''),S=solArr(solS.length===N?[...solS]:null,N);
+  const play=Array(N).fill(false);
+  if(S.sol)[...solS].forEach((ch,i)=>{if(/[0-9]/.test(ch))play[i]=true});
+  regs.flat().forEach(i=>play[i]=true);rowcol.flat().forEach(i=>play[i]=true);
+  if(!play.some(Boolean))play.fill(true);
+  const rulesN=String(meta.rules||'').normalize('NFKC'),inRC=regs.length?i=>reg[i]!=null:i=>play[i];
+  const groups=[...(NOREG.test(rulesN)?[]:regs),...cages.filter(c=>c.unique&&c.type!=='rowcol').map(c=>c.ids)];
+  if(rowcol.length)groups.push(...rowcol);
+  else if(!meta.norowcol&&!NOROWCOL.test(rulesN))for(let k=0;k<Math.max(R,C);k++){const a=[],b=[];for(let x=0;x<Math.max(R,C);x++){if(k<R&&x<C&&inRC(k*C+x))a.push(k*C+x);if(x<R&&k<C&&inRC(x*C+k))b.push(x*C+k)}a.length>1&&groups.push(a);b.length>1&&groups.push(b)}
+  const vis=cages.filter(c=>!c.hidden&&!c.type&&c.ids.length);
+  const chk={killer:vis.filter(c=>/^\d+$/.test(String(c.value??''))).map(c=>({c:c.ids,v:+c.value})),king:!!meta.antiking,knight:!!meta.antiknight};
+  const q={fmt:'scl',R,C,given,reg,play,groups,chk,title:meta.title||'Untitled',author:meta.author||'',solution:S.sol,cages:[],unsupported:[],nogrid:/setting-nogrid=(1|true)/.test(src)};
+  sclLayers(q,j,cs,vis,texts);
+  const fog=(j.triggereffect||[]).length||(j.foglight||[]).length;
+  return finish(q,String(meta.rules||''),new Set(),fog?'fog of war':S.zero?'the digit 0':'');
+}
+// Fit the rules to the puzzle's own solution: a no-repeat group that repeats in the solution is not one, and a variant
+// check type that flags the solution reads this puzzle's rules differently, so it is switched off for the puzzle.
+const TYPES=['killer','lk','thermo','arrow','kropki','xv','odd','even','between','renban','whisper','pal','seq','rsum','diag','extra','king','knight','noncon'];
+function calibrate(p){
+  p.off=[];const v=p.solution;if(!v)return p;
+  p.groups=p.groups.filter(g=>{const s=new Set();return g.every(i=>!v[i]||!s.has(v[i])&&s.add(v[i]))});
+  p.off=TYPES.filter(k=>checks(p,v,x=>x===k).size);
+  return p;
+}
+const parse=(raw,src)=>calibrate(raw._scl?normScl(raw,src):norm(raw));
 const numOf=x=>+(/\/adventure\/(\d+)-/.exec(x.src||'')||[])[1]||null;
 const fresh=N=>({v:cur.p.given.slice(),cr:Array(N).fill(''),ce:Array(N).fill(''),co:Array(N).fill(0),t:0});
 
@@ -69,58 +153,125 @@ const fresh=N=>({v:cur.p.given.slice(),cr:Array(N).fill(''),ce:Array(N).fill('')
 const COLS=['','#ff9a9a','#ffd27a','#fff27a','#9be89b','#8fd3ff','#c8a8ff','#ffb3e6','#bdbdbd','#555'];
 const POS=[[.24,.34],[.76,.34],[.24,.86],[.76,.86],[.5,.34],[.5,.86],[.24,.6],[.76,.6],[.5,.6]];
 const POSL=[...POS.slice(1),POS[0]];
+// Black and white in puzzle data follow the theme, so puzzles stay readable in dark mode.
+const col=c=>{if(c==null||c==='none'||c==='')return 'none';c=String(c);if(/^#0{3}(0{3})?(f{1,2})?$/i.test(c))return 'currentColor';if(/^#f{3}(f{3})?(f{1,2})?$/i.test(c))return 'var(--bg)';return esc(c)};
+const num=x=>Math.round(x*1000)/1000;
+function cageSvg(cs,C,R,v,lineC,fontC,labels){
+  const S=new Set(cs.map(([r,c])=>r*C+c)),d=.1;let e='';
+  cs.forEach(([r,c])=>{const has=(a,b)=>a>=0&&b>=0&&a<R&&b<C&&S.has(a*C+b);
+    if(!has(r-1,c))e+=`M${c+(has(r,c-1)?0:d)} ${r+d}H${c+1-(has(r,c+1)?0:d)}`;
+    if(!has(r+1,c))e+=`M${c+(has(r,c-1)?0:d)} ${r+1-d}H${c+1-(has(r,c+1)?0:d)}`;
+    if(!has(r,c-1))e+=`M${c+d} ${r+(has(r-1,c)?0:d)}V${r+1-(has(r+1,c)?0:d)}`;
+    if(!has(r,c+1))e+=`M${c+1-d} ${r+(has(r-1,c)?0:d)}V${r+1-(has(r+1,c)?0:d)}`});
+  let h=`<path d="${e}" fill="none" style="stroke:${col(lineC||'#000')}" stroke-width=".025" stroke-dasharray=".08 .06"/>`;
+  if(v!==''&&v!=null&&cs.length){const [r,c]=cs.slice().sort((a,b)=>a[0]-b[0]||a[1]-b[1])[0];labels.add(r*C+c);
+    h+=`<rect x="${c+.04}" y="${r+.04}" width="${.08+.11*String(v).length}" height=".24" style="fill:var(--bg)"/><text x="${c+.07}" y="${r+.24}" font-size=".2" style="fill:${col(fontC||'#000')}">${esc(v)}</text>`}
+  return h;
+}
+function fpuzLayers(q,p,{cells,lk,outs,texts,gcages}){
+  const n=q.n,ctr=([r,c])=>`${c+.5},${r+.5}`,labels=new Set();let u='',o='';
+  const L=k=>(p[k]||[]).flatMap(x=>(x.lines||[]).map(cells));
+  const poly=(l,colr,w,op=.8)=>`<polyline points="${l.map(ctr).join(' ')}" fill="none" stroke="${esc(colr)}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" opacity="${op}"/>`;
+  cells((p.odd||[]).map(x=>x.cell)).forEach(([r,c])=>u+=`<circle cx="${c+.5}" cy="${r+.5}" r=".38" fill="#9aa5b1" opacity=".45"/>`);
+  cells((p.even||[]).map(x=>x.cell)).forEach(([r,c])=>u+=`<rect x="${c+.14}" y="${r+.14}" width=".72" height=".72" fill="#9aa5b1" opacity=".45"/>`);
+  (p.extraregion||[]).forEach(x=>cells(x.cells).forEach(([r,c])=>u+=`<rect x="${c}" y="${r}" width="1" height="1" fill="#9aa5b1" opacity=".3"/>`));
+  (p.clone||[]).forEach(x=>[...cells(x.cells),...cells(x.cloneCells)].forEach(([r,c])=>u+=`<rect x="${c}" y="${r}" width="1" height="1" fill="#9aa5b1" opacity=".3"/>`));
+  if(p['diagonal+'])u+=`<line x1="0" y1="${n}" x2="${n}" y2="0" stroke="#4b8ec8" stroke-width=".04" opacity=".7"/>`;
+  if(p['diagonal-'])u+=`<line x1="0" y1="0" x2="${n}" y2="${n}" stroke="#4b8ec8" stroke-width=".04" opacity=".7"/>`;
+  L('betweenline').forEach(l=>{u+=`<polyline points="${l.map(ctr).join(' ')}" fill="none" stroke="#9aa5b1" stroke-width=".06"/>`;[l[0],l[l.length-1]].forEach(([r,c])=>u+=`<circle cx="${c+.5}" cy="${r+.5}" r=".4" fill="none" stroke="#9aa5b1" stroke-width=".05"/>`)});
+  L('thermometer').forEach(l=>{u+=`<circle cx="${l[0][1]+.5}" cy="${l[0][0]+.5}" r=".36" fill="#b8c2cc"/>`+poly(l,'#b8c2cc',.26,1)});
+  L('renban').forEach(l=>u+=poly(l,'#c77dff',.14));L('whispers').forEach(l=>u+=poly(l,'#45c46b',.14));L('palindrome').forEach(l=>u+=poly(l,'#9aa5b1',.14));
+  L('regionsumline').forEach(l=>u+=poly(l,'#2ea3ff',.12));L('entropicline').forEach(l=>u+=poly(l,'#ff9a3c',.14));L('modularline').forEach(l=>u+=poly(l,'#5fd3c7',.14));L('doublearrow').forEach(l=>u+=poly(l,'#9aa5b1',.08));
+  (p.line||[]).forEach(x=>(x.lines||[]).forEach(l=>u+=poly(cells(l),x.outlineC||'#9aa5b1',+x.width||.14)));
+  (p.arrow||[]).forEach(a=>{cells(a.cells).forEach(([r,c])=>u+=`<circle cx="${c+.5}" cy="${r+.5}" r=".4" fill="none" stroke="#8a96a3" stroke-width=".05"/>`);
+    (a.lines||[]).map(cells).forEach(l=>{if(l.length<2)return;const [r1,c1]=l[l.length-2],[r2,c2]=l[l.length-1],ang=Math.atan2(r2-r1,c2-c1),x=c2+.5,y=r2+.5,k=.22;
+      u+=`<polyline points="${l.map(ctr).join(' ')}" fill="none" stroke="#8a96a3" stroke-width=".05"/><polyline points="${num(x-k*Math.cos(ang-.6))},${num(y-k*Math.sin(ang-.6))} ${x},${y} ${num(x-k*Math.cos(ang+.6))},${num(y-k*Math.sin(ang+.6))}" fill="none" stroke="#8a96a3" stroke-width=".05"/>`})});
+  q.cages.forEach(cg=>u+=cageSvg(cg.c,n,n,cg.v,'#000','#000',labels));
+  gcages.forEach(cg=>u+=cageSvg(cells(cg.cells),n,n,cg.value??'',cg.outlineC,cg.fontC,labels));
+  const shape=(x,round)=>cells(x.cells).forEach(([r,c])=>{const w=+x.width||.6,h=+x.height||.6,cx=c+.5,cy=r+.5,tr=x.angle?` transform="rotate(${+x.angle} ${cx} ${cy})"`:'';
+    o+=round?`<ellipse cx="${cx}" cy="${cy}" rx="${w/2}" ry="${h/2}" style="fill:${col(x.baseC||'none')};stroke:${col(x.outlineC||'#000')}" stroke-width=".03"/>`
+      :`<rect x="${cx-w/2}" y="${cy-h/2}" width="${w}" height="${h}"${tr} style="fill:${col(x.baseC||'none')};stroke:${col(x.outlineC||'#000')}" stroke-width=".03"/>`;
+    if(x.value)o+=`<text x="${cx}" y="${cy}" font-size="${Math.min(.4,h*.6)}" text-anchor="middle" dominant-baseline="central" style="fill:${col(x.fontC||'#000')}">${esc(x.value)}</text>`});
+  (p.circle||[]).forEach(x=>shape(x,1));(p.rectangle||[]).forEach(x=>shape(x,0));
+  (p.difference||[]).forEach(x=>{const cs=cells(x.cells);if(cs.length===2)o+=`<circle cx="${(cs[0][1]+cs[1][1])/2+.5}" cy="${(cs[0][0]+cs[1][0])/2+.5}" r=".13" style="fill:var(--bg)" stroke="currentColor" stroke-width=".03"/>`});
+  (p.ratio||[]).forEach(x=>{const cs=cells(x.cells);if(cs.length===2)o+=`<circle cx="${(cs[0][1]+cs[1][1])/2+.5}" cy="${(cs[0][0]+cs[1][0])/2+.5}" r=".13" fill="currentColor" stroke="currentColor" stroke-width=".03"/>`});
+  (p.xv||[]).forEach(x=>{const cs=cells(x.cells);if(cs.length<2)return;const X=(cs[0][1]+cs[1][1])/2+.5,Y=(cs[0][0]+cs[1][0])/2+.5;o+=`<rect x="${X-.16}" y="${Y-.17}" width=".32" height=".34" style="fill:var(--bg)"/><text x="${X}" y="${Y+.13}" font-size=".36" font-weight="600" text-anchor="middle" fill="currentColor">${esc(x.value||'')}</text>`});
+  (p.quadruple||[]).forEach(x=>{const cs=cells(x.cells);if(cs.length!==4)return;const X=Math.max(...cs.map(c=>c[1])),Y=Math.max(...cs.map(c=>c[0])),v=(x.values||[]).join(' ');
+    o+=`<circle cx="${X}" cy="${Y}" r=".36" style="fill:var(--bg)" stroke="currentColor" stroke-width=".03"/><text x="${X}" y="${Y}" font-size="${v.length>5?.19:.24}" text-anchor="middle" dominant-baseline="central" fill="currentColor">${esc(v)}</text>`});
+  lk.forEach(({at:[r,c],dir,v})=>{const dx=dir.includes('L')?-1:dir.includes('R')?1:0,dy=dir.includes('U')?-1:dir.includes('D')?1:0,x=c+.5,y=r+.5,x2=x+.46*dx,y2=y+.46*dy,a=Math.atan2(dy,dx),k=.12;
+    o+=`<text x="${x-.08*dx}" y="${y+.12-.08*dy}" font-size=".34" text-anchor="middle" fill="currentColor">${esc(v)}</text><polyline points="${x+.28*dx},${y+.28*dy} ${x2},${y2}" fill="none" stroke="currentColor" stroke-width=".03"/><polyline points="${num(x2-k*Math.cos(a-.6))},${num(y2-k*Math.sin(a-.6))} ${x2},${y2} ${num(x2-k*Math.cos(a+.6))},${num(y2-k*Math.sin(a+.6))}" fill="none" stroke="currentColor" stroke-width=".03"/>`});
+  outs.forEach(([[r,c],v])=>o+=`<text x="${c+.5}" y="${r+.5}" font-size=".4" text-anchor="middle" dominant-baseline="central" fill="currentColor">${esc(v)}</text>`);
+  texts.forEach(([[r,c],v,sz,fc])=>o+=`<text x="${c+.5}" y="${r+.5}" font-size="${sz*.8}" text-anchor="middle" dominant-baseline="central" style="fill:${col(fc)}">${esc(v)}</text>`);
+  q.u=u;q.o=o;q.labels=labels;
+}
+function sclLayers(q,j,cs,vis,texts){
+  const {R,C}=q,pts=w=>(w||[]).filter(a=>Array.isArray(a)&&a.length===2).map(a=>a.map(Number));
+  let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;const ext=(x,y)=>{if(!isFinite(x)||!isFinite(y))return;x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x);y1=Math.max(y1,y)};
+  q.play.forEach((p,i)=>{if(p){const r=i/C|0,c=i%C;ext(c,r);ext(c+1,r+1)}});
+  const px=v=>num((+v||0)/cs);
+  const shape=o=>{const [r,c]=(o.center||[0,0]).map(Number),w=+o.width||0,h=+o.height||0,op=o.opacity??o.opactiy;let s='';
+    if(!isFinite(r)||!isFinite(c))return '';ext(c-w/2,r-h/2);ext(c+w/2,r+h/2);
+    const fill=col(o.backgroundColor),stroke=col(o.borderColor),sw=o.borderColor?px(o.thickness??o.borderSize??2):0;
+    const tr=o.angle?` transform="rotate(${+o.angle} ${c} ${r})"`:'',sty=`fill:${fill};stroke:${stroke}`;
+    if((fill!=='none'||stroke!=='none')&&w&&h)s+=o.rounded?`<ellipse cx="${c}" cy="${r}" rx="${w/2}" ry="${h/2}"${tr} style="${sty}" stroke-width="${sw}"/>`
+      :`<rect x="${num(c-w/2)}" y="${num(r-h/2)}" width="${w}" height="${h}"${tr} style="${sty}" stroke-width="${sw}"/>`;
+    if(o.text!=null&&o.text!==''){const fs=px(o.fontSize??16),tw=fs*.32*String(o.text).length;ext(c-tw,r-fs*.5);ext(c+tw,r+fs*.5);const tc=col(o.color||'#000'),ts=o.stroke&&o.stroke!=='none'?`;stroke:${col(o.stroke)};stroke-width:${px(o['stroke-width']??2)};paint-order:stroke`:'';
+      s+=`<text x="${c}" y="${r}" font-size="${fs}" text-anchor="middle" dominant-baseline="central"${tr} style="fill:${tc}${ts}">${esc(o.text)}</text>`}
+    return op!=null?`<g opacity="${+op}">${s}</g>`:s};
+  let u='',o='';
+  (j.underlays||[]).forEach(x=>u+=shape(x));
+  (j.lines||[]).forEach(l=>{const w=+l.thickness||2,sty=`stroke:${col(l.color||'#000')};fill:${l.fill?col(l.fill):'none'}`,cap=l['stroke-linecap']||'round',join=l['stroke-linejoin']||'round',dash=l['stroke-dasharray']?` stroke-dasharray="${esc(l['stroke-dasharray'])}"`:'';
+    if(l.d)o+=`<path d="${esc(l.d)}" transform="scale(${num(1/cs)})" style="${sty}" stroke-width="${w}" stroke-linecap="${esc(cap)}" stroke-linejoin="${esc(join)}"${dash}/>`;
+    else{const P=pts(l.wayPoints);if(P.length<2)return;P.forEach(([r,c])=>ext(c,r));o+=`<polyline points="${P.map(([r,c])=>`${c},${r}`).join(' ')}" style="${sty}" stroke-width="${num(w/cs)}" stroke-linecap="${esc(cap)}" stroke-linejoin="${esc(join)}"${dash}/>`}});
+  (j.arrows||[]).forEach(a=>{const P=pts(a.wayPoints);if(P.length<2)return;P.forEach(([r,c])=>ext(c,r));const w=num((+a.thickness||2)/cs),cl=col(a.color||'#000'),k=+a.headLength||.3;
+    const [r1,c1]=P[P.length-2],[r2,c2]=P[P.length-1],an=Math.atan2(r2-r1,c2-c1);
+    o+=`<polyline points="${P.map(([r,c])=>`${c},${r}`).join(' ')}" fill="none" style="stroke:${cl}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/><polyline points="${num(c2-k*Math.cos(an-.7))},${num(r2-k*Math.sin(an-.7))} ${c2},${r2} ${num(c2-k*Math.cos(an+.7))},${num(r2-k*Math.sin(an+.7))}" fill="none" style="stroke:${cl}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`});
+  const labels=new Set();
+  vis.forEach(cg=>o+=cageSvg(cg.ids.map(i=>[i/C|0,i%C]),C,R,cg.value??'',cg.outlineC,cg.fontC,labels));
+  (j.overlays||[]).forEach(x=>o+=shape(x));
+  texts.forEach(([r,c,v])=>o+=`<text x="${c+.5}" y="${r+.5}" font-size=".55" text-anchor="middle" dominant-baseline="central" fill="currentColor">${esc(v)}</text>`);
+  q.u=u?`<g class="ul">${u}</g>`:'';q.o=o;q.labels=labels;
+  const P=.06;q.vb=[num(x0-P),num(y0-P),num(x1-x0+2*P),num(y1-y0+2*P)];
+}
+// Thin lines inside regions, thick lines between regions and around them, and a faint grid over cells outside any region
+// (outside-clue rings), which the SudokuPad setting "nogrid" hides.
+function gridSvg(p){
+  if(p._g!=null)return p._g;
+  const {R,C,reg,play}=p,box=reg.some(g=>g!=null)?i=>reg[i]!=null:i=>play[i];let thin='',thick='',edge='',faint='';
+  const add=(a,b,d)=>{const A=a>=0&&box(a),B=b>=0&&box(b);if(A&&B)reg[a]!==reg[b]?thick+=d:thin+=d;else if(A||B)edge+=d;else if(!p.nogrid)faint+=d};
+  for(let r=0;r<R;r++)for(let c=0;c<C;c++){const i=r*C+c;
+    add(i,c+1<C?i+1:-1,`M${c+1} ${r}V${r+1}`);add(i,r+1<R?i+C:-1,`M${c} ${r+1}H${c+1}`);
+    if(!c)add(-1,i,`M0 ${r}V${r+1}`);if(!r)add(-1,i,`M${c} 0H${c+1}`)}
+  return p._g=(faint?`<path d="${faint}" stroke="currentColor" stroke-width=".015" opacity=".5"/>`:'')+(thin?`<path d="${thin}" stroke="currentColor" stroke-width=".015"/>`:'')+(thick?`<path d="${thick}" stroke="currentColor" stroke-width=".06" stroke-linecap="square"/>`:'')+(edge?`<path d="${edge}" stroke="currentColor" stroke-width=".08" stroke-linecap="square"/>`:'');
+}
 function svg(p,s,o={}){
-  const {n,given,reg,cages,thermos,arrows,lns,dots,betweens=[],xv=[],odd=[],even=[],lk=[],texts=[]}=p,ctr=([r,c])=>`${c+.5},${r+.5}`,P=p.pad??.05;let h='';
+  const {R,C,given,labels}=p,N=R*C;let h='';
   const S=o.sel||new Set(),B=o.bad||new Set();
-  for(let i=0;i<n*n;i++){const r=i/n|0,c=i%n;
+  for(let i=0;i<N;i++){const r=i/C|0,c=i%C;
     if(s&&s.co[i])h+=`<rect x="${c}" y="${r}" width="1" height="1" fill="${COLS[s.co[i]]}" opacity=".6"/>`;
     if(B.has(i))h+=`<rect x="${c}" y="${r}" width="1" height="1" fill="#ff4d4d" opacity=".35"/>`;
     if(S.has(i))h+=`<rect x="${c}" y="${r}" width="1" height="1" style="fill:var(--selc)"/>`}
-  odd.forEach(([r,c])=>h+=`<circle cx="${c+.5}" cy="${r+.5}" r=".38" fill="#9aa5b1" opacity=".45"/>`);
-  even.forEach(([r,c])=>h+=`<rect x="${c+.14}" y="${r+.14}" width=".72" height=".72" fill="#9aa5b1" opacity=".45"/>`);
-  betweens.forEach(l=>{h+=`<polyline points="${l.map(ctr).join(' ')}" fill="none" stroke="#9aa5b1" stroke-width=".06"/>`;[l[0],l[l.length-1]].forEach(([r,c])=>h+=`<circle cx="${c+.5}" cy="${r+.5}" r=".4" fill="none" stroke="#9aa5b1" stroke-width=".05"/>`)});
-  thermos.forEach(l=>{h+=`<circle cx="${l[0][1]+.5}" cy="${l[0][0]+.5}" r=".36" fill="#b8c2cc"/><polyline points="${l.map(ctr).join(' ')}" fill="none" stroke="#b8c2cc" stroke-width=".26" stroke-linecap="round" stroke-linejoin="round"/>`});
-  lns.forEach(([l,col,w])=>h+=`<polyline points="${l.map(ctr).join(' ')}" fill="none" stroke="${esc(col)}" stroke-width="${+w||.14}" stroke-linecap="round" stroke-linejoin="round" opacity=".8"/>`);
-  arrows.forEach(a=>{a.b.forEach(([r,c])=>h+=`<circle cx="${c+.5}" cy="${r+.5}" r=".4" fill="none" stroke="#8a96a3" stroke-width=".05"/>`);
-    a.l.forEach(l=>{if(l.length<2)return;const [r1,c1]=l[l.length-2],[r2,c2]=l[l.length-1],ang=Math.atan2(r2-r1,c2-c1),x=c2+.5,y=r2+.5,k=.22;
-      h+=`<polyline points="${l.map(ctr).join(' ')}" fill="none" stroke="#8a96a3" stroke-width=".05"/><polyline points="${x-k*Math.cos(ang-.6)},${y-k*Math.sin(ang-.6)} ${x},${y} ${x-k*Math.cos(ang+.6)},${y-k*Math.sin(ang+.6)}" fill="none" stroke="#8a96a3" stroke-width=".05"/>`})});
-  const labels=new Set();let cg='';
-  cages.forEach(({c:cs,v})=>{const C=new Set(cs.map(([r,c])=>r*n+c)),d=.1;
-    cs.forEach(([r,c])=>{const has=(a,b)=>C.has(a*n+b)&&a>=0&&b>=0&&a<n&&b<n;
-      if(!has(r-1,c))cg+=`<line x1="${c+(has(r,c-1)?0:d)}" y1="${r+d}" x2="${c+1-(has(r,c+1)?0:d)}" y2="${r+d}"/>`;
-      if(!has(r+1,c))cg+=`<line x1="${c+(has(r,c-1)?0:d)}" y1="${r+1-d}" x2="${c+1-(has(r,c+1)?0:d)}" y2="${r+1-d}"/>`;
-      if(!has(r,c-1))cg+=`<line x1="${c+d}" y1="${r+(has(r-1,c)?0:d)}" x2="${c+d}" y2="${r+1-(has(r+1,c)?0:d)}"/>`;
-      if(!has(r,c+1))cg+=`<line x1="${c+1-d}" y1="${r+(has(r-1,c)?0:d)}" x2="${c+1-d}" y2="${r+1-(has(r+1,c)?0:d)}"/>`});
-    if(v!==''){const [r,c]=cs.slice().sort((a,b)=>a[0]-b[0]||a[1]-b[1])[0];labels.add(r*n+c);cg+=`<rect x="${c+.04}" y="${r+.04}" width=".3" height=".24" style="fill:var(--bg)"/><text x="${c+.07}" y="${r+.24}" font-size=".2" fill="currentColor">${esc(v)}</text>`}});
-  h+=cg.replace(/<line /g,'<line stroke="currentColor" stroke-width=".025" stroke-dasharray=".08 .06" ');
-  for(let i=0;i<n*n;i++){const r=i/n|0,c=i%n;
-    if(c<n-1)h+=`<line x1="${c+1}" y1="${r}" x2="${c+1}" y2="${r+1}" stroke="currentColor" stroke-width="${reg[i]!==reg[i+1]?.06:.015}"/>`;
-    if(r<n-1)h+=`<line x1="${c}" y1="${r+1}" x2="${c+1}" y2="${r+1}" stroke="currentColor" stroke-width="${reg[i]!==reg[i+n]?.06:.015}"/>`}
-  h+=`<rect x="0" y="0" width="${n}" height="${n}" fill="none" stroke="currentColor" stroke-width=".08"/>`;
-  dots.forEach(([cs,black])=>{if(cs.length<2)return;const x=(cs[0][1]+cs[1][1])/2+.5,y=(cs[0][0]+cs[1][0])/2+.5;h+=`<circle cx="${x}" cy="${y}" r=".13" style="fill:${black?'currentColor':'var(--bg)'}" stroke="currentColor" stroke-width=".03"/>`});
-  xv.forEach(([cs,v])=>{if(cs.length<2)return;const x=(cs[0][1]+cs[1][1])/2+.5,y=(cs[0][0]+cs[1][0])/2+.5;h+=`<rect x="${x-.16}" y="${y-.17}" width=".32" height=".34" style="fill:var(--bg)"/><text x="${x}" y="${y+.13}" font-size=".36" font-weight="600" text-anchor="middle" fill="currentColor">${esc(v)}</text>`});
-  lk.forEach(({at:[r,c],dir,v})=>{const dx=dir.includes('L')?-1:dir.includes('R')?1:0,dy=dir.includes('U')?-1:dir.includes('D')?1:0,x=c+.5,y=r+.5,x2=x+.46*dx,y2=y+.46*dy,a=Math.atan2(dy,dx),k=.12;
-    h+=`<text x="${x-.08*dx}" y="${y+.12-.08*dy}" font-size=".34" text-anchor="middle" fill="currentColor">${esc(v)}</text><polyline points="${x+.28*dx},${y+.28*dy} ${x2},${y2}" fill="none" stroke="currentColor" stroke-width=".03"/><polyline points="${x2-k*Math.cos(a-.6)},${y2-k*Math.sin(a-.6)} ${x2},${y2} ${x2-k*Math.cos(a+.6)},${y2-k*Math.sin(a+.6)}" fill="none" stroke="currentColor" stroke-width=".03"/>`});
-  texts.forEach(([[r,c],v,sz,col])=>h+=`<text x="${c+.5}" y="${r+.5+sz*.3}" font-size="${sz*.8}" text-anchor="middle" fill="${esc(col)}">${esc(v)}</text>`);
-  if(S.size){let e='';const w=.035;S.forEach(i=>{const r=i/n|0,c=i%n,has=(a,b)=>a>=0&&b>=0&&a<n&&b<n&&S.has(a*n+b);
+  h+=p.u+gridSvg(p)+p.o;
+  if(S.size){let e='';const w=.035;S.forEach(i=>{const r=i/C|0,c=i%C,has=(a,b)=>a>=0&&b>=0&&a<R&&b<C&&S.has(a*C+b);
     if(!has(r-1,c))e+=`M${c} ${r+w}H${c+1}`;if(!has(r+1,c))e+=`M${c} ${r+1-w}H${c+1}`;if(!has(r,c-1))e+=`M${c+w} ${r}V${r+1}`;if(!has(r,c+1))e+=`M${c+1-w} ${r}V${r+1}`});
     h+=`<path d="${e}" fill="none" style="stroke:var(--sell)" stroke-width=".07"/>`}
-  for(let i=0;i<n*n;i++){const r=i/n|0,c=i%n,v=s?s.v[i]:given[i];
+  for(let i=0;i<N;i++){const r=i/C|0,c=i%C,v=s?s.v[i]:given[i];
     if(v)h+=`<text x="${c+.5}" y="${r+.72}" font-size=".62" text-anchor="middle" ${given[i]?'fill="currentColor" font-weight="600"':`style="fill:${B.has(i)?'#e03131':'var(--user)'}"`}>${v}</text>`;
     else if(s&&!o.thumb){const pos=labels.has(i)?POSL:POS;
       [...s.cr[i]].forEach((d,k)=>h+=`<text x="${c+pos[k][0]}" y="${r+pos[k][1]-.04}" font-size=".22" text-anchor="middle" style="fill:var(--user)">${d}</text>`);
       if(s.ce[i])h+=`<text x="${c+.5}" y="${r+.57}" font-size="${s.ce[i].length>4?.17:.24}" text-anchor="middle" style="fill:var(--user)">${s.ce[i]}</text>`}}
-  if(o.won)for(let i=0;i<n*n;i++){const r=i/n|0,c=i%n;h+=`<rect class="won" x="${c}" y="${r}" width="1" height="1" fill="#45c46b" style="animation-delay:${(r+c)*45}ms"/>`}
-  return {vb:`${-P} ${-P} ${n+2*P} ${n+2*P}`,h};
+  if(o.won)for(let i=0;i<N;i++){if(!p.play[i])continue;const r=i/C|0,c=i%C;h+=`<rect class="won" x="${c}" y="${r}" width="1" height="1" fill="#45c46b" style="animation-delay:${(r+c)*45}ms"/>`}
+  return {vb:p.vb.join(' '),h};
 }
 function draw(){
   if(!cur)return;const {vb,h}=svg(cur.p,st,{sel,bad,won:wonFlash});
-  const b=$('board');b.setAttribute('viewBox',vb);b.innerHTML=h;
+  const b=$('board'),[,,w,hh]=cur.p.vb;b.setAttribute('viewBox',vb);b.innerHTML=h;b.style.aspectRatio=`${w}/${hh}`;b.parentNode.style.setProperty('--ar',w/hh);
 }
 
 // ---- library ----
+lib.forEach(x=>{if(x.raw)x.p=parse(x.raw,x.src)});
 function status(x){const s=x.s;if(s?.done)return ['done',`Solved · ${clockText(s.t)}`];
-  const f=s?s.v.filter((v,i)=>v&&!x.p.given[i]).length:0,t=x.p.given.filter(v=>!v).length;
+  const P=x.p,free=i=>P.play[i]&&!P.given[i],f=s?s.v.filter((v,i)=>v&&free(i)).length:0,t=P.given.filter((_,i)=>free(i)).length;
   return ['',f||s?.t?`${f}/${t} filled · ${clockText(s.t||0)}`:'Not started']}
 function renderLib(){
   const all={};lib.forEach(x=>(x.p.feats||[]).forEach(f=>all[f]=(all[f]||0)+1));
@@ -150,7 +301,7 @@ async function add(links){
   if(!todo.length){$('impmsg').textContent=all.length?'Already in your library.':'';return}
   const ok=[],bad=[];$('impmsg').textContent=`Importing ${todo.length}…`;
   for(const l of todo){
-    try{const {raw,long}=await decode(l),p=norm(raw),id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);lib.push({id,src:l,long,raw,p,s:null,added:Date.now()});ok.push(p.title)}
+    try{const {raw,long}=await decode(l),p=parse(raw,l),id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);lib.push({id,src:l,long,raw,p,s:null,added:Date.now()});ok.push(p.title)}
     catch(e){bad.push(e.message)}
   }
   saveLib();renderLib();
@@ -165,7 +316,7 @@ $('exp').onclick=async()=>{
 $('rst').onclick=()=>$('rstfile').click();
 $('rstfile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
   try{const d=JSON.parse(await f.text()),ids=new Set(lib.map(x=>x.id));let k=0;
-    for(const x of d.lib||[]){if(!x.id||ids.has(x.id)||!(x.raw||x.p))continue;if(x.raw)x.p=norm(x.raw);lib.push(x);k++}
+    for(const x of d.lib||[]){if(!x.id||ids.has(x.id)||!(x.raw||x.p))continue;if(x.raw)x.p=parse(x.raw,x.src);lib.push(x);k++}
     saveLib();renderLib();$('impmsg').textContent=`Restored ${plural(k,'puzzle')}.`}
   catch{$('impmsg').textContent='That file is not a library backup.'}};
 
@@ -179,18 +330,19 @@ addEventListener('hashchange',route);
 const back=()=>{if(pushed){pushed=false;history.back()}else location.replace('#')};
 
 function openPuzzle(x){
-  cur=x;st=x.s||fresh(x.p.n*x.p.n);if(!st.cr)st=fresh(x.p.n*x.p.n);
+  const N=x.p.R*x.p.C;cur=x;st=x.s||fresh(N);if(!st.cr||st.v.length!==N)st=fresh(N);
   hist[x.id]=hist[x.id]||{u:[],r:[]};sel=new Set();wonFlash=false;live();
   const num=numOf(x);$('ttl').textContent=(num?num+' · ':'')+x.p.title;$('by').textContent=x.p.author?'by '+x.p.author:'';
   $('ctitle').textContent=$('ttl').textContent;$('cby').textContent=$('by').textContent;
   $('rulestxt').textContent=x.p.rules||'Normal sudoku rules apply.';
-  $('splink').hidden=!x.long;if(x.long)$('splink').href=x.long;
+  $('needtxt').hidden=!x.p.need;$('needtxt').textContent=x.p.need?`This puzzle needs ${x.p.need}, which this app can’t do yet. Open it in SudokuPad to play it fully.`:'';
+  const link=/^https?:/.test(x.src||'')?x.src:x.long;$('splink').hidden=!link;if(link)$('splink').href=link;
   setMsg();showCard(!st.started);renderModes();showClock();draw();showView('puz');
 }
 function showCard(on){$('card').hidden=!on;$('info').classList.toggle('on',on);$('start').textContent=st.started?'Continue':'Start';$('reset').hidden=!st.started}
 const start=()=>{st.started=true;save();showCard(false)};
 const reset=()=>{if(!confirm('Clear all digits, marks, colours and the timer for this puzzle?'))return;
-  pushUndo();st=fresh(cur.p.n*cur.p.n);st.started=true;bad.clear();save();setMsg();showClock();draw();showCard(false)};
+  pushUndo();st=fresh(cur.p.R*cur.p.C);st.started=true;bad.clear();save();setMsg();showClock();draw();showCard(false)};
 function setMsg(t,cls=''){const m=$('msg');
   if(t===undefined){if(st.done){t=`Solved in ${clockText(st.t)}`;cls='done'}else if(cur.p.unsupported.length){t='Not drawn yet: '+cur.p.unsupported.join(', ');cls='warn'}else t=''}
   m.textContent=t;m.className=cls}
@@ -243,46 +395,45 @@ function key(k){
   if(k==='check')check();
   if(k==='rules')showCard($('card').hidden);
 }
-const complete=()=>st.v.every(Boolean);
-function conflicts(){
-  const p=cur.p,{n,reg,cages}=p,v=st.v,b=new Set(),groups=[];
-  const id=([r,c])=>r*n+c,mark=a=>a.forEach(i=>b.add(i)),val=a=>a.map(i=>v[i]);
-  for(let r=0;r<n;r++){groups.push([...Array(n)].map((_,c)=>r*n+c));groups.push([...Array(n)].map((_,c)=>c*n+r))}
-  const R={};reg.forEach((g,i)=>(R[g]=R[g]||[]).push(i));groups.push(...Object.values(R));
-  cages.forEach(cg=>groups.push(cg.c.map(id)));
-  p.ren?.forEach(l=>groups.push(l.map(id)));
-  groups.forEach(g=>{const seen={};g.forEach(i=>{if(!v[i])return;if(seen[v[i]]!==undefined){b.add(i);b.add(seen[v[i]])}seen[v[i]]=i})});
+const complete=()=>st.v.every((x,i)=>x||!cur.p.play[i]);
+// Rule checks by type over a grid of values v (0 = empty). base is rows, columns, regions and no-repeat cages; the rest are variant types.
+function checks(p,v,use=k=>!p.off?.includes(k)){
+  const b=new Set(),C=p.C,K=p.chk,mark=a=>a.forEach(i=>b.add(i)),val=a=>a.map(i=>v[i]);
   const sum=a=>a.reduce((s,i)=>s+v[i],0),full=a=>a.every(i=>v[i]);
-  const total=(ids,t)=>{if(t===''||isNaN(t=+t))return;const f=ids.filter(i=>v[i]),s=sum(f);if(full(ids)?s!=t:s+ids.length-f.length>t)mark(f)};
-  cages.forEach(cg=>total(cg.c.map(id),cg.v));
-  p.lk?.forEach(o=>o.c&&total(o.c.map(id),o.v));
-  const pair=(a,ok)=>{if(v[a[0]]&&v[a[1]]&&!ok(v[a[0]],v[a[1]]))mark(a)};
-  p.thermos.forEach(l=>{const ids=l.map(id);ids.forEach((i,x)=>ids.forEach((j,y)=>{if(y>x&&v[i]&&v[j]&&v[j]-v[i]<y-x){b.add(i);b.add(j)}}))});
-  p.arrows.forEach(a=>{const bulb=a.b.map(id);if(!full(bulb))return;const t=+val(bulb).join('');
-    a.l.forEach(l=>{const ids=l.map(id).filter(i=>!bulb.includes(i));const f=ids.filter(i=>v[i]),s=sum(f);
-      if(full(ids)?s!==t:s+ids.length-f.length>t)mark([...bulb,...f])})});
-  p.dots.forEach(([c,k,d])=>c.length===2&&pair(c.map(id),(x,y)=>k?Math.max(x,y)===d*Math.min(x,y):Math.abs(x-y)===d));
-  p.xv?.forEach(([c,t])=>c.length===2&&(t==='X'||t==='V')&&pair(c.map(id),(x,y)=>x+y===(t==='X'?10:5)));
-  p.odd?.forEach(c=>{const i=id(c);if(v[i]&&v[i]%2===0)b.add(i)});
-  p.even?.forEach(c=>{const i=id(c);if(v[i]&&v[i]%2)b.add(i)});
-  p.betweens.forEach(l=>{const ids=l.map(id),e=[ids[0],ids.at(-1)];if(!full(e))return;const lo=Math.min(...val(e)),hi=Math.max(...val(e));
+  const dup=g=>{const seen={};g.forEach(i=>{if(!v[i])return;if(seen[v[i]]!==undefined){b.add(i);b.add(seen[v[i]])}seen[v[i]]=i})};
+  const total=(ids,t)=>{if(t===''||isNaN(t=+t)||!ids.length)return;const f=ids.filter(i=>v[i]),s=sum(f);if(full(ids)?s!=t:s+ids.length-f.length>t)mark(f)};
+  const pair=(a,c,ok)=>{if(v[a]&&v[c]&&!ok(v[a],v[c])){b.add(a);b.add(c)}};
+  const on=k=>{const x=K[k];return (Array.isArray(x)?x.length:x)&&use(k)};
+  if(use('base'))p.groups.forEach(dup);
+  if(on('killer'))K.killer.forEach(o=>total(o.c,o.v));
+  if(on('lk'))K.lk.forEach(o=>total(o.c,o.v));
+  if(on('thermo'))K.thermo.forEach(ids=>ids.forEach((i,x)=>ids.forEach((j,y)=>{if(y>x&&v[i]&&v[j]&&v[j]-v[i]<y-x){b.add(i);b.add(j)}})));
+  if(on('arrow'))K.arrow.forEach(a=>{if(!a.b.length||!full(a.b))return;const t=+val(a.b).join('');
+    a.l.forEach(l=>{const ids=l.filter(i=>!a.b.includes(i)),f=ids.filter(i=>v[i]),s=sum(f);if(full(ids)?s!==t:s+ids.length-f.length>t)mark([...a.b,...f])})});
+  if(on('kropki'))K.kropki.forEach(([a,c,k,d])=>pair(a,c,(x,y)=>k?Math.max(x,y)===d*Math.min(x,y):Math.abs(x-y)===d));
+  if(on('xv'))K.xv.forEach(([a,c,t])=>pair(a,c,(x,y)=>x+y===(t==='X'?10:5)));
+  if(on('odd'))K.odd.forEach(i=>{if(v[i]&&v[i]%2===0)b.add(i)});
+  if(on('even'))K.even.forEach(i=>{if(v[i]&&v[i]%2)b.add(i)});
+  if(on('between'))K.between.forEach(ids=>{const e=[ids[0],ids.at(-1)];if(ids.length<3||!full(e))return;const lo=Math.min(...val(e)),hi=Math.max(...val(e));
     ids.slice(1,-1).forEach(i=>{if(v[i]&&(v[i]<=lo||v[i]>=hi))mark([i,...e])})});
-  p.ren?.forEach(l=>{const f=l.map(id).filter(i=>v[i]);if(f.length&&Math.max(...val(f))-Math.min(...val(f))>=l.length)mark(f)});
-  p.wh?.forEach(l=>l.map(id).forEach((i,x,ids)=>x&&pair([ids[x-1],i],(a,c)=>Math.abs(a-c)>=5)));
-  p.pal?.forEach(l=>{const ids=l.map(id);ids.forEach((i,x)=>pair([i,ids[ids.length-1-x]],(a,c)=>a===c))});
-  const g=p.glob||{};
-  if(g.seq)p.plain.forEach(l=>{const f=l.map((c,x)=>[x,id(c)]).filter(([,i])=>v[i]);if(f.length<2)return;
+  if(on('renban'))K.renban.forEach(ids=>{dup(ids);const f=ids.filter(i=>v[i]);if(f.length&&Math.max(...val(f))-Math.min(...val(f))>=ids.length)mark(f)});
+  if(on('whisper'))K.whisper.forEach(ids=>ids.forEach((i,x)=>x&&pair(ids[x-1],i,(a,c)=>Math.abs(a-c)>=(K.wgap||5))));
+  if(on('pal'))K.pal.forEach(ids=>ids.forEach((i,x)=>pair(i,ids[ids.length-1-x],(a,c)=>a===c)));
+  if(on('seq'))K.seq.forEach(ids=>{const f=ids.map((i,x)=>[x,i]).filter(([,i])=>v[i]);if(f.length<2)return;
     const [[x0,i0],[x1,i1]]=f,d=(v[i1]-v[i0])/(x1-x0);if(!Number.isInteger(d)||!d||f.some(([x,i])=>v[i]!==v[i0]+d*(x-x0)))mark(f.map(([,i])=>i))});
-  if(g.rsum)p.plain.forEach(l=>{const seg=[];l.map(id).forEach((i,x,ids)=>{if(!x||reg[i]!==reg[ids[x-1]])seg.push([]);seg.at(-1).push(i)});
+  if(on('rsum'))K.rsum.forEach(ids=>{const seg=[];ids.forEach((i,x)=>{if(!x||p.reg[i]!==p.reg[ids[x-1]])seg.push([]);seg.at(-1).push(i)});
     const done=seg.filter(full);if(new Set(done.map(sum)).size>1)done.forEach(mark)});
-  const near=(dr,dc,bad)=>{for(let i=0;i<n*n;i++){if(!v[i])continue;const r=i/n|0,c=i%n;
-    for(const[x,y]of[[dr,dc],[dc,-dr],[-dr,-dc],[-dc,dr]]){const r2=r+x,c2=c+y,j=r2*n+c2;if(r2>=0&&c2>=0&&r2<n&&c2<n&&v[j]&&bad(v[i],v[j])){b.add(i);b.add(j)}}}};
+  if(on('diag'))K.diag.forEach(dup);
+  if(on('extra'))K.extra.forEach(dup);
+  const near=(dr,dc,bad)=>{for(let i=0;i<v.length;i++){if(!v[i])continue;const r=i/C|0,c=i%C;
+    for(const[x,y]of[[dr,dc],[dc,-dr],[-dr,-dc],[-dc,dr]]){const r2=r+x,c2=c+y,j=r2*C+c2;if(r2>=0&&c2>=0&&r2<p.R&&c2<C&&v[j]&&bad(v[i],v[j])){b.add(i);b.add(j)}}}};
   const same=(x,y)=>x===y;
-  if(g.king)near(1,1,same);
-  if(g.knight){near(1,2,same);near(2,1,same)}
-  if(g.noncon)near(0,1,(x,y)=>Math.abs(x-y)===1);
+  if(on('king'))near(1,1,same);
+  if(on('knight')){near(1,2,same);near(2,1,same)}
+  if(on('noncon'))near(0,1,(x,y)=>Math.abs(x-y)===1);
   return b;
 }
+const conflicts=()=>checks(cur.p,st.v);
 const wrongCount=()=>{const s=cur.p.solution;return s?st.v.filter((x,i)=>x&&s[i]&&x!==s[i]).length:0};
 function autoSolve(){
   if(st.done||!complete()||conflicts().size||wrongCount())return;
@@ -298,21 +449,23 @@ function check(){
 }
 // selection by pointer drag
 const sv=$('board');let drag=false,adding=true;
-const cellAt=e=>{const b=sv.getBoundingClientRect(),n=cur.p.n,P=cur.p.pad??.05,x=Math.floor((e.clientX-b.left)/b.width*(n+2*P)-P),y=Math.floor((e.clientY-b.top)/b.height*(n+2*P)-P);return x>=0&&y>=0&&x<n&&y<n?y*n+x:null};
+const cellAt=e=>{const b=sv.getBoundingClientRect(),{R,C,vb:[vx,vy,vw,vh],play}=cur.p,x=Math.floor(vx+(e.clientX-b.left)/b.width*vw),y=Math.floor(vy+(e.clientY-b.top)/b.height*vh);
+  return x>=0&&y>=0&&x<C&&y<R&&play[y*C+x]?y*C+x:null};
 sv.addEventListener('pointerdown',e=>{if(!cur)return;const i=cellAt(e);if(i===null)return;drag=true;
   if(!(e.ctrlKey||e.metaKey||e.shiftKey)){if(sel.size===1&&sel.has(i)){sel.clear();drag=false;draw();return}sel.clear()}
   adding=!sel.has(i)||!(e.ctrlKey||e.metaKey);adding?sel.add(i):sel.delete(i);draw()});
 sv.addEventListener('pointermove',e=>{if(!drag)return;const i=cellAt(e);if(i!==null&&sel.has(i)!==adding){adding?sel.add(i):sel.delete(i);draw()}});
 addEventListener('pointerup',()=>drag=false);addEventListener('pointercancel',()=>drag=false);
-addEventListener('keydown',e=>{if(e.target.tagName==='TEXTAREA'||!cur||$('pv').hidden)return;
+addEventListener('keydown',e=>{if(e.target.tagName==='TEXTAREA'||e.target.tagName==='INPUT'||!cur||$('pv').hidden)return;
   if(/^[1-9]$/.test(e.key)){apply(+e.key);e.preventDefault()}
   else if(e.key==='Backspace'||e.key==='Delete')key('del');
   else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){key(e.shiftKey?'redo':'undo');e.preventDefault()}
   else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='y'){key('redo');e.preventDefault()}
   else if(e.key===' '){const i=MODES.findIndex(m=>m[0]===mode);setMode(MODES[(i+1)%4][0]);e.preventDefault()}
   else if(e.key==='Escape'){sel.clear();draw()}
-  else if(e.key.startsWith('Arrow')&&sel.size){const n=cur.p.n,last=[...sel].pop(),r=last/n|0,c=last%n,d={ArrowUp:[-1,0],ArrowDown:[1,0],ArrowLeft:[0,-1],ArrowRight:[0,1]}[e.key];
-    const j=((r+d[0]+n)%n)*n+(c+d[1]+n)%n;if(!e.shiftKey)sel.clear();sel.add(j);draw();e.preventDefault()}});
+  else if(e.key.startsWith('Arrow')&&sel.size){const {R,C,play}=cur.p,d={ArrowUp:[-1,0],ArrowDown:[1,0],ArrowLeft:[0,-1],ArrowRight:[0,1]}[e.key];let j=[...sel].pop();
+    for(let k=0;k<R*C;k++){const r=j/C|0,c=j%C;j=((r+d[0]+R)%R)*C+(c+d[1]+C)%C;if(play[j])break}
+    if(!e.shiftKey)sel.clear();sel.add(j);draw();e.preventDefault()}});
 document.addEventListener('touchstart',()=>{},{passive:true});
 renderModes();route();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
