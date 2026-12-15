@@ -383,10 +383,10 @@ $('fmenu').onclick=e=>{const b=e.target.closest('button');if(!b)return;const {sf
 $('fclear').onclick=()=>{settings.sf='all';store.set('sp_settings',settings);filters.clear();renderLib()};
 $('contl').onclick=e=>{if(eat){eat=false;return}const o=e.target.closest('[data-o]')?.dataset.o;if(o){pushed=true;location.hash=o}};
 // A row: title, then setter and badges in grey; a green tick when solved or the filled count when started.
-const TICK='<svg class="tick" viewBox="0 0 20 20" aria-label="Solved"><path d="m4.5 10.5 3.6 3.6 7.4-8.2" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const TICK='<svg class="tick" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="10" fill="currentColor"/><path d="m5.6 10.3 3 3 5.8-6.4" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const CHEV='<svg class="chev" viewBox="0 0 8 14" aria-hidden="true"><path d="m1.5 1.5 5 5.5-5 5.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const filled=x=>x.s?x.s.v.filter(Boolean).length-x.m.ng:0;
-function trail(x){if(x.s?.done)return TICK;const f=filled(x);return f?`<span class="trail" aria-label="${f} of ${x.m.nf} filled">${f}/${x.m.nf}</span>`:''}
+function trail(x){if(x.s?.done)return `<span class="trail done" aria-label="Solved in ${clockText(x.s.t)}">${TICK}${clockText(x.s.t)}</span>`;const f=filled(x);return f?`<span class="trail" aria-label="${f} of ${x.m.nf} filled">${f}/${x.m.nf}</span>`:''}
 const card=(x,plain)=>{const num=numOf(x),th=x.th?.sig===sig(x)?x.th:null,f=x.m.f.filter(f=>!/×/.test(f)).sort((a,b)=>(b==='Needs SudokuPad')-(a==='Needs SudokuPad'));
   const sub=[x.m.a,...f].filter(Boolean).map(esc).join(' · ');
   const acts=plain?'':`<span class="acts">${x.s?`<button class="rb" data-r="${x.id}">Reset</button>`:''}<button class="db" data-d="${x.id}">Delete</button></span>`;
