@@ -559,7 +559,7 @@ function renderModes(){
 const setMode=m=>{mode=m;renderModes()};
 // Buttons act on pointerup: after a drag on the board (touch-action:none) Chromium drops the next tap's click.
 function press(b){const d=b.dataset;if(d.m)setMode(d.m);else if(d.k)key(d.k);else if(d.a)key(d.a);else if(b.id==='back')back();else if(b.id==='info')key('rules');else if(b.id==='start')start();else if(b.id==='reset')reset();else if(b.id==='more')menu($('menu').hidden);else if(b.id==='mreset'){menu(false);reset()}else if(b.id==='wonview')showWon(false);else if(b.id==='wonlib'){showWon(false);back()}else if(b.id==='wonnext'){showWon(false);location.replace('#'+b.dataset.id)}}
-const menu=on=>{if(on)$('wrongrow').hidden=!cur?.p.solution;$('menu').hidden=!on;$('more').setAttribute('aria-expanded',on);$('more').classList.toggle('on',on)};
+const menu=on=>{if(on){const ns=!cur?.p.solution;$('wrong').disabled=ns;$('wrongnote').hidden=!ns}$('menu').hidden=!on;$('more').setAttribute('aria-expanded',on);$('more').classList.toggle('on',on)};
 // Three switches for all puzzles: rule conflicts, digits that differ from the solution, and removing pencil marks a placed digit rules out (on unless switched off).
 $('live').checked=!!settings.live;$('wrong').checked=!!settings.wrong;$('auto').checked=settings.auto!==false;
 ['live','wrong','auto'].forEach(k=>$(k).onchange=e=>{settings[k]=e.target.checked;store.set('sp_settings',settings);if(cur){live();draw()}});
