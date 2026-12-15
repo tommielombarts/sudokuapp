@@ -387,7 +387,7 @@ $('contl').onclick=e=>{if(eat){eat=false;return}const o=e.target.closest('[data-
 const TICK='<svg class="tick" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="10" fill="currentColor"/><path d="m5.6 10.3 3 3 5.8-6.4" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const CHEV='<svg class="chev" viewBox="0 0 8 14" aria-hidden="true"><path d="m1.5 1.5 5 5.5-5 5.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const filled=x=>x.s?x.s.v.filter(Boolean).length-x.m.ng:0;
-function trail(x){if(x.s?.done)return `<span class="trail done" aria-label="Solved in ${clockText(x.s.t)}">${TICK}${clockText(x.s.t)}</span>`;const f=filled(x);return f?`<span class="trail" aria-label="${f} of ${x.m.nf} filled">${f}/${x.m.nf}</span>`:''}
+function trail(x){if(x.s?.done)return `<span class="trail done" aria-label="Solved in ${clockText(x.s.t)}">${TICK}${clockText(x.s.t)}</span>`;const f=filled(x);return f?`<span class="trail" aria-label="${f} of ${x.m.nf} cells filled">${Math.max(1,Math.round(f/x.m.nf*100))}%</span>`:''}
 const card=(x,plain)=>{const num=numOf(x),th=x.th?.sig===sig(x)?x.th:null,f=x.m.f.filter(f=>!/×/.test(f)).sort((a,b)=>(b==='Needs SudokuPad')-(a==='Needs SudokuPad'));
   // The setter in grey text, the tags as small capsules after it.
   const sub=(x.m.a?`<span class="au">${esc(x.m.a)}</span>`:'')+f.map(t=>`<i${t==='Needs SudokuPad'?' class="need"':''}>${esc(t)}</i>`).join('');
