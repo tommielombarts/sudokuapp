@@ -310,17 +310,15 @@ function kcAuto(){if(!kcOpen||!sel.size)return;
   $('ksum').value=cg.v;$('kn').value=cg.c.length;kcRender()}
 ['ksum','kn'].forEach(k=>$(k).addEventListener('input',e=>{e.target.value=e.target.value.replace(/\D/g,'');kcCage=null;kcRender()}));
 // Sum and Cells are also drag selectors: dragging up or down steps the value (one step per 10px), a tap without moving types.
-// Until it has focus a field takes no touches itself (iOS shifts a touched text field), so its label handles them.
-['ksum','kn'].forEach(k=>{const el=$(k),lb=el.parentNode;let g=null,tap=false;
+['ksum','kn'].forEach(k=>{const el=$(k);let g=null,tap=false;
   const max=()=>{const D=kcDigits();return k==='kn'?D.length:D.reduce((a,b)=>a+b,0)};
-  lb.addEventListener('touchstart',e=>{if(document.activeElement!==el)e.preventDefault()},{passive:false});
-  lb.addEventListener('click',e=>e.preventDefault());
-  lb.addEventListener('pointerdown',e=>{if(document.activeElement===el)return;e.preventDefault();tap=false;g={id:e.pointerId,y:e.clientY,v:+el.value||0,moved:false};lb.setPointerCapture(e.pointerId)});
-  lb.addEventListener('pointermove',e=>{if(!g||e.pointerId!==g.id)return;const d=Math.trunc((g.y-e.clientY)/10);if(!d&&!g.moved)return;
+  el.addEventListener('touchstart',e=>{if(document.activeElement!==el)e.preventDefault()},{passive:false});
+  el.addEventListener('pointerdown',e=>{if(document.activeElement===el)return;e.preventDefault();tap=false;g={id:e.pointerId,y:e.clientY,v:+el.value||0,moved:false};el.setPointerCapture(e.pointerId)});
+  el.addEventListener('pointermove',e=>{if(!g||e.pointerId!==g.id)return;const d=Math.trunc((g.y-e.clientY)/10);if(!d&&!g.moved)return;
     g.moved=true;el.classList.add('drag');const v=String(Math.min(max(),Math.max(1,g.v+d)));if(v!==el.value){el.value=v;kcCage=null;kcRender()}});
   const end=e=>{if(!g||e.pointerId!==g.id)return;tap=!g.moved&&e.type==='pointerup';g=null;el.classList.remove('drag');if(tap){el.focus();el.select()}};
-  lb.addEventListener('pointerup',end);lb.addEventListener('pointercancel',end);
-  lb.addEventListener('touchend',()=>{if(tap){tap=false;el.focus();el.select()}})});
+  el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end);
+  el.addEventListener('touchend',()=>{if(tap){tap=false;el.focus();el.select()}})});
 
 // ---- storage ----
 // Puzzle data lives in IndexedDB; localStorage keeps the small index (sp_idx) and each puzzle's progress (sp_s_<id>).
