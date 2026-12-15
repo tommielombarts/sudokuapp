@@ -65,7 +65,7 @@ function finish(p,rules,feats,need){
   return p;
 }
 const solArr=(a,N)=>{if(!a||a.length!==N)return {sol:null};const s=[...a].map(x=>String(x));
-  const sol=s.map(x=>/^[1-9]$/.test(x)?+x:x==='0'?10:0);return {sol:sol.some(Boolean)?sol:null,zero:s.includes('0'),letters:s.some(x=>/^[a-z]$/i.test(x))}};
+  const sol=s.map(x=>/^[1-9]$/.test(x)?+x:x==='0'?10:0);return {sol:sol.some(Boolean)?sol:null,opt:s.includes('?')?s.map(x=>x==='?'):null,zero:s.includes('0'),letters:s.some(x=>/^[a-z]$/i.test(x))}};
 function norm(p){
   const n=p.size||(p.grid&&p.grid.length)||9,N=n*n,C=n;
   const given=[],reg=[];
@@ -109,7 +109,7 @@ function norm(p){
     groups:[...(NOROWCOL.test(rulesN)?[]:[...rows,...cols]),...(NOREG.test(rulesN)?[]:Object.values(R).filter(g=>g.length===n)),...chk.killer.map(o=>o.c)],
     unsupported:Object.keys(p).filter(k=>!known.includes(k)&&p[k]&&(!Array.isArray(p[k])||p[k].length))};
   fpuzLayers(q,p,{cells,lk,outs,texts,gcages});
-  q.zero=!!S.zero;return finish(q,rules,feats,S.letters?'letters':'');
+  q.zero=!!S.zero;q.opt=S.opt;return finish(q,rules,feats,S.letters?'letters':'');
 }
 function normScl(j,src=''){
   const R=j.cells?.length||9,C=Math.max(1,...(j.cells||[]).map(r=>r?.length||0)),N=R*C,cs=+j.cellSize||64;
@@ -135,7 +135,7 @@ function normScl(j,src=''){
   const q={fmt:'scl',R,C,given,reg,play,groups,chk,sums:chk.killer,title:meta.title||'Untitled',author:meta.author||'',solution:S.sol,cages:[],unsupported:[],nogrid:/setting-nogrid=(1|true)/.test(src)};
   sclLayers(q,j,cs,vis,texts);
   const fog=(j.triggereffect||[]).length||(j.foglight||[]).length;
-  q.zero=!!S.zero;return finish(q,String(meta.rules||''),new Set(),fog?'fog of war':'');
+  q.zero=!!S.zero;q.opt=S.opt;return finish(q,String(meta.rules||''),new Set(),fog?'fog of war':'');
 }
 // Fit the rules to the puzzle's own solution: a no-repeat group that repeats in the solution is not one, and a variant
 // check type that flags the solution reads this puzzle's rules differently, so it is switched off for the puzzle.
@@ -336,7 +336,7 @@ function kcAuto(){if(!kcOpen||!sel.size)return;
 const db=new Promise((ok,no)=>{const r=indexedDB.open('sudokuapp',1);r.onupgradeneeded=()=>r.result.createObjectStore('data');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
 const idb=async(mode,fn)=>{const d=await db;return new Promise((ok,no)=>{const t=d.transaction('data',mode),q=fn(t.objectStore('data'));t.oncomplete=()=>ok(q&&q.result);t.onerror=t.onabort=()=>no(t.error)})};
 const saveIdx=()=>store.set('sp_idx',lib.map(({id,src,added,m})=>({id,src,added,m})));
-const metaOf=p=>({t:p.title,a:p.author,f:p.feats,ng:p.given.filter(Boolean).length,nf:p.given.filter((g,i)=>!g&&p.play[i]).length});
+const metaOf=p=>({t:p.title,a:p.author,f:p.feats,ng:p.given.filter(Boolean).length,nf:p.given.filter((g,i)=>!g&&p.play[i]&&!p.opt?.[i]).length});
 // Each parse refreshes the puzzle's index entry, so better badges or counts reach puzzles imported earlier.
 let idxTimer=0;
 const refresh=(x,p)=>{const m=metaOf(p);if(JSON.stringify(m)!==JSON.stringify(x.m)){x.m=m;clearTimeout(idxTimer);idxTimer=setTimeout(saveIdx,500)}return p};
@@ -440,7 +440,7 @@ $('contl').onclick=e=>{if(eat){eat=false;return}const o=e.target.closest('[data-
 const TICK='<svg class="tick" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="10" fill="currentColor"/><path d="m5.6 10.3 3 3 5.8-6.4" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const CHEV='<svg class="chev" viewBox="0 0 8 14" aria-hidden="true"><path d="m1.5 1.5 5 5.5-5 5.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const filled=x=>x.s?x.s.v.filter(Boolean).length-x.m.ng:0;
-function trail(x){if(x.s?.done)return `<span class="trail done" aria-label="Solved in ${clockText(x.s.t)}">${TICK}${clockText(x.s.t)}</span>`;const f=filled(x);return f?`<span class="trail" aria-label="${f} of ${x.m.nf} cells filled">${Math.max(1,Math.round(f/x.m.nf*100))}%</span>`:''}
+function trail(x){if(x.s?.done)return `<span class="trail done" aria-label="Solved in ${clockText(x.s.t)}">${TICK}${clockText(x.s.t)}</span>`;const f=Math.min(filled(x),x.m.nf);return f?`<span class="trail" aria-label="${f} of ${x.m.nf} cells filled">${Math.max(1,Math.round(f/x.m.nf*100))}%</span>`:''}
 const card=(x,plain)=>{const num=numOf(x),th=x.th?.sig===sig(x)?x.th:null,f=x.m.f.filter(f=>!/×/.test(f)).sort((a,b)=>(b==='Needs SudokuPad')-(a==='Needs SudokuPad'));
   // The setter in grey text, the tags as small capsules after it.
   const sub=(x.m.a?`<span class="au">${esc(x.m.a)}</span>`:'')+f.map(t=>`<i${t==='Needs SudokuPad'?' class="need"':''}>${esc(t)}</i>`).join('');
@@ -668,7 +668,8 @@ function key(k){
   if(k==='check'){menu(false);check()}
   if(k==='rules')showCard($('card').hidden);
 }
-const complete=()=>st.v.every((x,i)=>x||!cur.p.play[i]);
+// Cells the solution marks '?' (stars in star battle sudokus) hold no digit and may stay empty.
+const complete=()=>st.v.every((x,i)=>x||!cur.p.play[i]||cur.p.opt?.[i]);
 // Rule checks by type over a grid of values v (0 = empty). base is rows, columns, regions and no-repeat cages; the rest are variant types.
 function checks(p,v,use=k=>!p.off?.includes(k)){
   // The digit 0 is stored as 10, so 0 can still mean an empty cell; n gives a cell's number.
@@ -718,7 +719,7 @@ function autoSolve(){
 }
 // Check marks in red, until the next change, the digits that differ from the solution, or rule conflicts when the puzzle has no solution, and sums up in the banner.
 function check(){
-  const p=cur.p,filled=st.v.filter((x,i)=>x&&!p.given[i]&&p.play[i]).length,open=p.play.filter((x,i)=>x&&!p.given[i]).length;
+  const p=cur.p,filled=st.v.filter((x,i)=>x&&!p.given[i]&&p.play[i]&&!p.opt?.[i]).length,open=p.play.filter((x,i)=>x&&!p.given[i]&&!p.opt?.[i]).length;
   bad=p.solution?new Set(wrongCells()):conflicts();draw();
   if(st.done)return say(`Solved in ${clockText(st.t)}.`);
   if(!filled)return say('Nothing to check yet.');
