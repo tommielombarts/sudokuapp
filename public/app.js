@@ -146,10 +146,19 @@ function calibrate(p){
 }
 const parse=(raw,src)=>calibrate(raw._scl?normScl(raw,src):norm(raw));
 const numOf=x=>x.n!==undefined?x.n:(x.n=+(/\/adventure\/(\d+)-/.exec(x.src||'')||[])[1]||null);
-const fresh=N=>({v:cur.p.given.slice(),cr:Array(N).fill(''),ce:Array(N).fill(''),co:Array(N).fill(0),t:0});
+const fresh=N=>({v:cur.p.given.slice(),cr:Array(N).fill(''),ce:Array(N).fill(''),co:Array(N).fill(''),t:0});
 
 // ---- drawing ----
 const COLS=['','#ff9a9a','#ffd27a','#fff27a','#9be89b','#8fd3ff','#c8a8ff','#ffb3e6','#bdbdbd','#555'];
+// A cell's colours as a string of colour keys; x is the "no colour" slice. Older progress kept one colour number.
+const colsOf=x=>typeof x==='number'?(x?String(x):''):x||'';
+// Several colours split the cell into slices around its centre, starting from the top right corner.
+function slices(c,r,ks){if(ks.length===1)return ks[0]==='x'?'':`<rect x="${c}" y="${r}" width="1" height="1" fill="${COLS[ks[0]]}" opacity=".6"/>`;
+  const pt=a=>{const dx=Math.cos(a),dy=Math.sin(a),m=Math.max(Math.abs(dx),Math.abs(dy));return `${num(c+.5+.5*dx/m)},${num(r+.5+.5*dy/m)}`};
+  const n=ks.length,a0=-Math.PI/4,step=2*Math.PI/n;let h='';
+  ks.forEach((k,j)=>{if(k==='x')return;const s=a0+j*step,e=s+step,P=[`${c+.5},${r+.5}`,pt(s)];
+    for(let q=Math.ceil((s-a0)/(Math.PI/2)+1e-9);a0+q*Math.PI/2<e-1e-9;q++)P.push(pt(a0+q*Math.PI/2));P.push(pt(e));
+    h+=`<polygon points="${P.join(' ')}" fill="${COLS[k]}" opacity=".6"/>`});return h}
 const POS=[[.24,.34],[.76,.34],[.24,.86],[.76,.86],[.5,.34],[.5,.86],[.24,.6],[.76,.6],[.5,.6]];
 const POSL=[...POS.slice(1),POS[0]];
 // Black and white in puzzle data follow the theme, so puzzles stay readable in dark mode.
@@ -248,7 +257,7 @@ function svg(p,s,o={}){
   const {R,C,given,labels}=p,N=R*C;let h='';
   const S=o.sel||new Set(),B=o.bad||new Set();
   for(let i=0;i<N;i++){const r=i/C|0,c=i%C;
-    if(s&&s.co[i])h+=`<rect x="${c}" y="${r}" width="1" height="1" fill="${COLS[s.co[i]]}" opacity=".6"/>`;
+    if(s){const k=colsOf(s.co[i]);if(k)h+=slices(c,r,[...k])}
     if(B.has(i))h+=`<rect x="${c}" y="${r}" width="1" height="1" fill="#ff4d4d" opacity=".35"/>`;
     if(S.has(i))h+=`<rect x="${c}" y="${r}" width="1" height="1" style="fill:var(--selc)"/>`}
   h+=p.u+gridSvg(p)+p.o;
@@ -539,8 +548,8 @@ function renderModes(){
   $('modes').innerHTML=MODES.map(([k,l])=>`<button data-m="${k}" class="${mode===k?'on':''}" aria-label="${l}" title="${l}">${icon(k)}</button>`).join('');
   const dk=d=>mode==='colour'?`<button data-k="${d}" class="sw" style="--c:${COLS[d]}" aria-label="Colour ${d}"><i></i></button>`:`<button data-k="${d}">${d}</button>`;
   const side=['<button data-k="del" class="side" aria-label="Erase" title="Erase"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 5H20a1.5 1.5 0 0 1 1.5 1.5v11A1.5 1.5 0 0 1 20 19H8.5L2.5 12z"/><path d="m11.5 9.5 5 5m0-5-5 5"/></g></svg></button>',`<button data-a="undo" class="side" aria-label="Undo" title="Undo">${arrow('')}</button>`,`<button data-a="redo" class="side" aria-label="Redo" title="Redo">${arrow(' style="scale:-1 1"')}</button>`];
-  // A puzzle that uses the digit 0 gets a 0 key at the top of the side column; the board keeps its size.
-  const extra=mode!=='colour'&&cur?.p.zero?'<button data-k="0">0</button>':'';
+  // The side column takes one extra key on top, so the board keeps its size: No colour in colour mode, 0 for puzzles that use it.
+  const extra=mode==='colour'?'<button data-k="x" class="sw nocol" aria-label="No colour" title="No colour: this cell may also be another colour"><i></i></button>':cur?.p.zero?'<button data-k="0">0</button>':'';
   $('pad').innerHTML=`<div class="keys">${[1,2,3,4,5,6,7,8,9].map(dk).join('')}</div><div class="sidec${extra?' four':''}">${extra}${side.join('')}</div>`;
 }
 const setMode=m=>{mode=m;renderModes()};
@@ -563,7 +572,8 @@ function apply(d){
   if(!cur||!sel.size)return;const G=cur.p.given,cells=[...sel].filter(i=>!G[i]);
   edit(()=>{
     if(mode==='digit'){const all=cells.every(i=>st.v[i]===d);cells.forEach(i=>st.v[i]=all?0:d)}
-    else if(mode==='colour'){const all=[...sel].every(i=>st.co[i]===d);[...sel].forEach(i=>st.co[i]=all?0:d)}
+    else if(mode==='colour'){const ch=String(d),all=[...sel].every(i=>colsOf(st.co[i]).includes(ch));
+      [...sel].forEach(i=>{let k=colsOf(st.co[i]).replace(ch,'');if(!all)k=[...k+ch].sort((a,b)=>(a==='x')-(b==='x')||a.localeCompare(b)).join('');st.co[i]=k})}
     else{const f=mode==='corner'?'cr':'ce',emp=cells.filter(i=>!st.v[i]),all=emp.every(i=>st[f][i].includes(String(d%10)));
       const ch=String(d%10);emp.forEach(i=>{let s=st[f][i].replace(ch,'');if(!all)s=[...s+ch].sort().join('');st[f][i]=s})}});
 }
@@ -571,7 +581,8 @@ function key(k){
   if(!cur)return;
   if(/^[1-9]$/.test(k))return apply(+k);
   if(k==='0'&&cur.p.zero&&mode!=='colour')return apply(10);
-  if(k==='del'&&sel.size)edit(()=>sel.forEach(i=>{if(mode==='colour'){st.co[i]=0;return}if(cur.p.given[i])return;if(st.v[i])st.v[i]=0;else if(st.cr[i]||st.ce[i]){st.cr[i]='';st.ce[i]=''}else st.co[i]=0}));
+  if(k==='x'&&mode==='colour')return apply('x');
+  if(k==='del'&&sel.size)edit(()=>sel.forEach(i=>{if(mode==='colour'){st.co[i]='';return}if(cur.p.given[i])return;if(st.v[i])st.v[i]=0;else if(st.cr[i]||st.ce[i]){st.cr[i]='';st.ce[i]=''}else st.co[i]=''}));
   if(k==='undo')restore(H().u,H().r);
   if(k==='redo')restore(H().r,H().u);
   if(k==='check'){menu(false);check()}
