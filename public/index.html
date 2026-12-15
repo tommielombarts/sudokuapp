@@ -33,6 +33,8 @@ button:focus-visible,textarea:focus-visible,input:focus-visible,select:focus-vis
 button.on{background:var(--acc);color:#fff}
 button.tx{background:none;color:var(--acct);padding:0 8px;font-size:17px}
 button.ic{background:none;color:var(--acct);padding:0 8px;min-width:44px}
+/* Block icons sit on the bar's centre line, with no inline baseline gap */
+button.ic svg{display:block;margin:auto}
 /* Each screen scrolls on its own, so the library keeps its place under a puzzle and both can show while one slides over the other */
 .view{position:fixed;inset:0;overflow-y:auto;overscroll-behavior-y:contain;padding:0 var(--gut) calc(16px + env(safe-area-inset-bottom))}
 #lv{z-index:0;background:var(--grp)}
@@ -134,7 +136,7 @@ button.link{min-height:0;border-radius:0;background:none;padding:0;color:var(--a
 .phead{margin:2px 0 10px;line-height:1.2}
 #ttl{display:block;font-size:22px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #by{color:var(--mute);font-size:14px}
-#clock{font-variant-numeric:tabular-nums;color:var(--mute);font-size:15px;padding:0 6px}
+#clock{font-variant-numeric:tabular-nums;color:var(--mute);font-size:17px;line-height:44px;padding:0 6px}
 #back{display:flex;align-items:center;gap:4px;padding:0 8px 0 4px}
 /* Active top-bar icons switch to their filled form */
 .ic .bg{transition:fill 150ms ease-out}.ic.on .bg,.ic.act .bg{fill:currentColor}.ic.on .fg,.ic.act .fg{stroke:var(--bg);fill:var(--bg)}#lv .ic.on .fg,#lv .ic.act .fg{stroke:var(--grp);fill:var(--grp)}
