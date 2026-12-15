@@ -349,7 +349,7 @@ function renderLib(){
 // The puzzle last opened while unsolved, else the first started one, else the first unsolved one this app can play.
 const upNext=()=>{const l=lib.find(x=>x.id===settings.last);if(l&&!l.s?.done)return l;const xs=baseOrder().filter(x=>!x.s?.done&&!x.m.f.includes('Needs SudokuPad'));return xs.find(x=>x.s?.started)||xs[0]};
 const baseOrder=()=>lib.slice().sort((a,b)=>(numOf(a)??1e9)-(numOf(b)??1e9)||a.added-b.added);
-const fmenu=on=>{$('fmenu').hidden=!on;$('filt').setAttribute('aria-expanded',on)};
+const fmenu=on=>{$('fmenu').hidden=!on;$('filt').classList.toggle('on',on);$('filt').setAttribute('aria-expanded',on)};
 $('filt').onclick=()=>fmenu($('fmenu').hidden);
 addEventListener('pointerdown',e=>{if(!$('fmenu').hidden&&!e.target.closest('#fmenu,#filt'))fmenu(false)});
 $('fmenu').onclick=e=>{const b=e.target.closest('button');if(!b)return;const {sf,f}=b.dataset;
@@ -513,7 +513,7 @@ setInterval(()=>{if(cur&&st.started&&!st.done&&!$('pv').hidden&&$('card').hidden
 document.addEventListener('visibilitychange',()=>{if(cur)save()});
 
 // ---- input ----
-const arrow=f=>`<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"${f}><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 4 9l5 5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></g></svg>`;
+const arrow=f=>`<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"${f}><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 4 9l5 5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></g></svg>`;
 const MODES=[['digit','Digit'],['corner','Corner'],['centre','Centre'],['colour','Colour']];
 const T=(x,y,t,s=6.5,w=500)=>`<text x="${x}" y="${y}" font-size="${s}" font-weight="${w}" text-anchor="middle" fill="currentColor">${t}</text>`;
 const ICONS={digit:T(12,16.6,'5',12,600),corner:T(7.4,9.6,'1')+T(16.6,9.6,'2')+T(7.4,18.6,'3'),centre:T(12,14.3,'123'),
@@ -522,7 +522,7 @@ const icon=k=>`<svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true
 function renderModes(){
   $('modes').innerHTML=MODES.map(([k,l])=>`<button data-m="${k}" class="${mode===k?'on':''}" aria-label="${l}" title="${l}">${icon(k)}</button>`).join('');
   const dk=d=>mode==='colour'?`<button data-k="${d}" class="sw" style="--c:${COLS[d]}" aria-label="Colour ${d}"><i></i></button>`:`<button data-k="${d}">${d}</button>`;
-  const side=['<button data-k="del" class="side" aria-label="Erase" title="Erase">⌫</button>',`<button data-a="undo" class="side" aria-label="Undo" title="Undo">${arrow('')}</button>`,`<button data-a="redo" class="side" aria-label="Redo" title="Redo">${arrow(' style="scale:-1 1"')}</button>`];
+  const side=['<button data-k="del" class="side" aria-label="Erase" title="Erase"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 5H20a1.5 1.5 0 0 1 1.5 1.5v11A1.5 1.5 0 0 1 20 19H8.5L2.5 12z"/><path d="m11.5 9.5 5 5m0-5-5 5"/></g></svg></button>',`<button data-a="undo" class="side" aria-label="Undo" title="Undo">${arrow('')}</button>`,`<button data-a="redo" class="side" aria-label="Redo" title="Redo">${arrow(' style="scale:-1 1"')}</button>`];
   $('pad').innerHTML=[0,1,2].map(r=>[1,2,3].map(c=>dk(r*3+c)).join('')+side[r]).join('');
 }
 const setMode=m=>{mode=m;renderModes()};
