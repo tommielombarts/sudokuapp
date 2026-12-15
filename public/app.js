@@ -299,8 +299,8 @@ function kcShow(on){kcOpen=on;$('kc').hidden=!on;$('calc').classList.toggle('on'
 function kcRender(){if(!kcOpen)return;const sum=+$('ksum').value,n=+$('kn').value,l=$('kl');
   if(!$('ksum').value||!n){l.innerHTML='<p>Enter a sum and a number of cells, or select a cage.</p>';return}
   const cs=kcCombos(sum,n,kcDigits()),x=(st.kx||{})[sum+'/'+n]||[];
-  // Sets read down in up to three columns, as many rows as fit before the list scrolls.
-  const fit=Math.max(1,Math.floor((l.clientHeight+6)/42));l.style.gridTemplateRows=`repeat(${Math.max(Math.min(cs.length,fit),Math.ceil(cs.length/3))},36px)`;
+  // Sets read down in columns, three for up to five digits and two for longer sets, as many rows as fit before the list scrolls.
+  const k=n>5?2:3,fit=Math.max(1,Math.floor((l.clientHeight+6)/42));l.style.gridTemplateColumns=`repeat(${k},minmax(0,1fr))`;l.style.gridTemplateRows=`repeat(${Math.max(Math.min(cs.length,fit),Math.ceil(cs.length/k))},36px)`;
   l.innerHTML=cs.length?cs.map(c=>`<button data-kc="${c}" class="${x.includes(c)?'x':''}" aria-pressed="${x.includes(c)}">${c}</button>`).join(''):'<p>No combinations.</p>'}
 function kcToggle(c){const k=$('ksum').value+'/'+$('kn').value,kx=st.kx=st.kx||{},x=kx[k]=kx[k]||[];
   x.includes(c)?x.splice(x.indexOf(c),1):x.push(c);if(!x.length)delete kx[k];save();kcRender()}
