@@ -319,6 +319,14 @@ function kcAuto(){if(!kcOpen||!sel.size)return;
   const end=e=>{if(!g||e.pointerId!==g.id)return;tap=!g.moved&&e.type==='pointerup';g=null;el.classList.remove('stepping');if(tap){el.focus();el.select()}};
   el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end);
   el.addEventListener('touchend',()=>{if(tap){tap=false;el.focus();el.select()}})});
+// While Sum or Cells has the keyboard open, the puzzle screen scrolls the card above it: iOS doesn't always do so for a field focused in code.
+{const vv=window.visualViewport,pv=$('pv');let pad=0;
+  const lift=()=>{if(!vv||![$('ksum'),$('kn')].includes(document.activeElement))return;
+    const over=$('kc').getBoundingClientRect().bottom+8-(vv.offsetTop+vv.height);if(over<=1)return;
+    pad+=over;pv.style.paddingBottom=`calc(16px + env(safe-area-inset-bottom) + ${pad}px)`;pv.scrollTop+=over};
+  vv?.addEventListener('resize',lift);vv?.addEventListener('scroll',lift);
+  ['ksum','kn'].forEach(k=>{$(k).addEventListener('focus',()=>setTimeout(lift,350));
+    $(k).addEventListener('blur',()=>setTimeout(()=>{if([$('ksum'),$('kn')].includes(document.activeElement))return;pad=0;pv.style.paddingBottom=''},0))})}
 
 // ---- storage ----
 // Puzzle data lives in IndexedDB; localStorage keeps the small index (sp_idx) and each puzzle's progress (sp_s_<id>).
