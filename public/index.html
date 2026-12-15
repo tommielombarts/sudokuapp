@@ -63,7 +63,9 @@ textarea{width:100%;min-height:84px;font-size:16px;border:1px solid var(--line);
 .modes,.pad,.acts{display:grid;gap:6px;margin-top:6px}
 .modes{grid-template-columns:repeat(4,minmax(0,1fr))}
 .pad{grid-template-columns:repeat(5,minmax(0,1fr))}
-.acts{grid-template-columns:repeat(4,minmax(0,1fr))}
+.acts{grid-template-columns:repeat(3,minmax(0,1fr))}
+.modes svg,.acts svg{display:block;margin:auto}
+#info{padding:0 10px;color:var(--mute)}#info.on{color:var(--bg)}
 .pad button{font-size:21px;font-weight:600;min-height:50px}
 .pad .sw i{display:block;width:26px;height:26px;margin:auto;border-radius:50%;background:var(--c);border:1px solid rgba(0,0,0,.15)}
 .won{animation:won 900ms ease-out both}
@@ -84,7 +86,7 @@ textarea{width:100%;min-height:84px;font-size:16px;border:1px solid var(--line);
   <ul id="list"></ul>
 </section>
 <section id="pv" class="view" hidden>
-  <div class="bar"><button id="back" aria-label="Library">‹</button><div class="t"><b id="ttl"></b><span id="by"></span></div><span id="clock"></span></div>
+  <div class="bar"><button id="back" aria-label="Library">‹</button><div class="t"><b id="ttl"></b><span id="by"></span></div><button id="info" aria-label="Rules"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="7.6" r="1.3" fill="currentColor"/><path d="M12 11v6.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button><span id="clock"></span></div>
   <div class="bw"><svg id="board"></svg>
     <div id="card" hidden><h2 id="ctitle"></h2><div class="by" id="cby"></div><p id="rulestxt"></p>
       <div class="row"><button id="start" class="on">Start</button><button id="reset">Reset</button></div><a id="splink" target="_blank" rel="noopener">Open in SudokuPad</a></div>
@@ -93,7 +95,7 @@ textarea{width:100%;min-height:84px;font-size:16px;border:1px solid var(--line);
     <div id="msg"></div>
     <div class="modes" id="modes"></div>
     <div class="pad" id="pad"></div>
-    <div class="acts"><button data-a="undo">Undo</button><button data-a="redo">Redo</button><button data-a="check">Check</button><button data-a="rules">Rules</button></div>
+    <div class="acts"><button data-a="undo" aria-label="Undo" title="Undo"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 4 9l5 5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></g></svg></button><button data-a="redo" aria-label="Redo" title="Redo"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" style="scale:-1 1"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 4 9l5 5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></g></svg></button><button data-a="check">Check</button></div>
   </div>
 </section>
 <script src="lz-string.min.js"></script>

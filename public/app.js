@@ -178,7 +178,7 @@ function openPuzzle(x){
   $('splink').hidden=!x.long;if(x.long)$('splink').href=x.long;
   setMsg();showCard(!st.started);renderModes();showClock();draw();showView('puz');
 }
-function showCard(on){$('card').hidden=!on;$('start').textContent=st.started?'Continue':'Start';$('reset').hidden=!st.started}
+function showCard(on){$('card').hidden=!on;$('info').classList.toggle('on',on);$('start').textContent=st.started?'Continue':'Start';$('reset').hidden=!st.started}
 const start=()=>{st.started=true;save();showCard(false)};
 const reset=()=>{if(!confirm('Clear all digits, marks, colours and the timer for this puzzle?'))return;
   pushUndo();st=fresh(cur.p.n*cur.p.n);st.started=true;bad.clear();save();setMsg();showClock();draw();showCard(false)};
@@ -194,13 +194,17 @@ document.addEventListener('visibilitychange',()=>{if(cur)save()});
 
 // ---- input ----
 const MODES=[['digit','Digit'],['corner','Corner'],['centre','Centre'],['colour','Colour']];
+const T=(x,y,t,s=6.5,w=500)=>`<text x="${x}" y="${y}" font-size="${s}" font-weight="${w}" text-anchor="middle" fill="currentColor">${t}</text>`;
+const ICONS={digit:T(12,16.6,'5',12,600),corner:T(7.4,9.6,'1')+T(16.6,9.6,'2')+T(7.4,18.6,'3'),centre:T(12,14.3,'123'),
+  colour:'<path d="M4 4h8v8H4z" fill="#ff9a9a"/><path d="M12 4h8v8h-8z" fill="#ffd27a"/><path d="M4 12h8v8H4z" fill="#8fd3ff"/><path d="M12 12h8v8h-8z" fill="#9be89b"/>'};
+const icon=k=>`<svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true">${ICONS[k]}<rect x="3.5" y="3.5" width="17" height="17" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>`;
 function renderModes(){
-  $('modes').innerHTML=MODES.map(([k,l])=>`<button data-m="${k}" class="${mode===k?'on':''}">${l}</button>`).join('');
+  $('modes').innerHTML=MODES.map(([k,l])=>`<button data-m="${k}" class="${mode===k?'on':''}" aria-label="${l}" title="${l}">${icon(k)}</button>`).join('');
   $('pad').innerHTML=[1,2,3,4,5,6,7,8,9].map(d=>mode==='colour'?`<button data-k="${d}" class="sw" style="--c:${COLS[d]}" aria-label="Colour ${d}"><i></i></button>`:`<button data-k="${d}">${d}</button>`).join('')+'<button data-k="del" aria-label="Erase">⌫</button>';
 }
 const setMode=m=>{mode=m;renderModes()};
 // Buttons act on pointerup: after a drag on the board (touch-action:none) Chromium drops the next tap's click.
-function press(b){const d=b.dataset;if(d.m)setMode(d.m);else if(d.k)key(d.k);else if(d.a)key(d.a);else if(b.id==='back')back();else if(b.id==='start')start();else if(b.id==='reset')reset()}
+function press(b){const d=b.dataset;if(d.m)setMode(d.m);else if(d.k)key(d.k);else if(d.a)key(d.a);else if(b.id==='back')back();else if(b.id==='info')key('rules');else if(b.id==='start')start();else if(b.id==='reset')reset()}
 {let down=null;const pv=$('pv');
   pv.addEventListener('pointerdown',e=>{down=e.target.closest('button')});
   pv.addEventListener('pointerup',e=>{const b=e.target.closest('button');if(b&&b===down&&(e.pointerType!=='mouse'||e.button===0))press(b);down=null});
