@@ -381,7 +381,7 @@ addEventListener('pointerdown',e=>{eat=false;if(openRow&&!e.target.closest('.act
 {let g=null;const L=$('list');
   L.addEventListener('pointerdown',e=>{const c=e.target.closest('.rowc');if(c&&!e.target.closest('.minus'))g={id:e.pointerId,c,x:e.clientX,y:e.clientY,base:parseFloat(c.style.translate)||0,on:false,tr:tracker(),w:c.nextElementSibling.offsetWidth}});
   L.addEventListener('pointermove',e=>{if(!g||e.pointerId!==g.id)return;const dx=e.clientX-g.x,dy=e.clientY-g.y;
-    if(!g.on){if(Math.abs(dy)>10&&Math.abs(dy)>Math.abs(dx)){g=null;return}if(Math.abs(dx)<10)return;g.on=true;g.c.setPointerCapture(e.pointerId);g.c._stop?.()}
+    if(!g.on){if(Math.abs(dy)>10&&Math.abs(dy)>Math.abs(dx)){g=null;return}if(Math.abs(dx)<10)return;if(dx>0&&!g.base){g=null;return}g.on=true;g.c.setPointerCapture(e.pointerId);g.c._stop?.()}
     g.tr.add(e,dx);let x=Math.min(0,g.base+dx);if(x<-g.w)x=-g.w+(x+g.w)*.3;g.c.style.translate=`${x}px 0`});
   const end=e=>{if(!g||e.pointerId!==g.id)return;const s=g;g=null;
     if(!s.on){if(s.c===openRow)slideRow(s.c,0);return}
