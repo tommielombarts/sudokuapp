@@ -297,7 +297,7 @@ const kcDigits=()=>{const p=cur.p,s=p.solution;if(s&&s.some(Boolean))return [...
 function kcCombos(sum,n,D){const out=[],pick=(k,left,acc)=>{if(acc.length===n){if(!left)out.push(acc.join(''));return}
   for(let i=k;i<D.length;i++){if(D[i]>left)break;pick(i+1,left-D[i],[...acc,D[i]])}};pick(0,sum,[]);return out}
 function kcShow(on){kcOpen=on;$('kc').hidden=!on;$('calc').classList.toggle('on',on);$('calc').setAttribute('aria-expanded',on);if(on){kcCage=null;kcAuto();kcRender()}}
-function kcRender(){if(!kcOpen)return;$('ksumv').textContent=$('ksum').value;$('knv').textContent=$('kn').value;const sum=+$('ksum').value,n=+$('kn').value,l=$('kl');
+function kcRender(){if(!kcOpen)return;const sum=+$('ksum').value,n=+$('kn').value,l=$('kl');
   if(!$('ksum').value||!n){l.innerHTML='<p>Enter a sum and a number of cells, or select a cage.</p>';return}
   const cs=kcCombos(sum,n,kcDigits()),x=(st.kx||{})[sum+'/'+n]||[];
   // Sets read down in columns, three for up to five digits and two for longer sets, as many rows as fit before the list scrolls.
@@ -310,19 +310,17 @@ function kcAuto(){if(!kcOpen||!sel.size)return;
   $('ksum').value=cg.v;$('kn').value=cg.c.length;kcRender()}
 ['ksum','kn'].forEach(k=>$(k).addEventListener('input',e=>{e.target.value=e.target.value.replace(/\D/g,'');kcCage=null;kcRender()}));
 // Sum and Cells are also drag selectors: dragging up or down steps the value (one step per 10px), a tap without moving types.
-// Until a tap the value shows in a plain box and the text field stays hidden: iOS shifts a text field that is being dragged.
-['ksum','kn'].forEach(k=>{const el=$(k),lb=el.parentNode,box=$(k+'v');let g=null,tap=false;
+// Until it has focus a field takes no touches itself (iOS shifts a touched text field), so its label handles them.
+['ksum','kn'].forEach(k=>{const el=$(k),lb=el.parentNode;let g=null,tap=false;
   const max=()=>{const D=kcDigits();return k==='kn'?D.length:D.reduce((a,b)=>a+b,0)};
-  const type=()=>{lb.classList.add('typing');el.focus();el.select()};
-  el.addEventListener('blur',()=>{lb.classList.remove('typing');kcRender()});
-  lb.addEventListener('touchstart',e=>{if(!lb.classList.contains('typing'))e.preventDefault()},{passive:false});
-  lb.addEventListener('click',e=>{if(!lb.classList.contains('typing'))e.preventDefault()});
-  lb.addEventListener('pointerdown',e=>{if(lb.classList.contains('typing'))return;e.preventDefault();tap=false;g={id:e.pointerId,y:e.clientY,v:+el.value||0,moved:false};lb.setPointerCapture(e.pointerId)});
+  lb.addEventListener('touchstart',e=>{if(document.activeElement!==el)e.preventDefault()},{passive:false});
+  lb.addEventListener('click',e=>e.preventDefault());
+  lb.addEventListener('pointerdown',e=>{if(document.activeElement===el)return;e.preventDefault();tap=false;g={id:e.pointerId,y:e.clientY,v:+el.value||0,moved:false};lb.setPointerCapture(e.pointerId)});
   lb.addEventListener('pointermove',e=>{if(!g||e.pointerId!==g.id)return;const d=Math.trunc((g.y-e.clientY)/10);if(!d&&!g.moved)return;
-    g.moved=true;box.classList.add('drag');const v=String(Math.min(max(),Math.max(1,g.v+d)));if(v!==el.value){el.value=v;kcCage=null;kcRender()}});
-  const end=e=>{if(!g||e.pointerId!==g.id)return;tap=!g.moved&&e.type==='pointerup';g=null;box.classList.remove('drag');if(tap)type()};
+    g.moved=true;el.classList.add('drag');const v=String(Math.min(max(),Math.max(1,g.v+d)));if(v!==el.value){el.value=v;kcCage=null;kcRender()}});
+  const end=e=>{if(!g||e.pointerId!==g.id)return;tap=!g.moved&&e.type==='pointerup';g=null;el.classList.remove('drag');if(tap){el.focus();el.select()}};
   lb.addEventListener('pointerup',end);lb.addEventListener('pointercancel',end);
-  lb.addEventListener('touchend',()=>{if(tap){tap=false;type()}})});
+  lb.addEventListener('touchend',()=>{if(tap){tap=false;el.focus();el.select()}})});
 
 // ---- storage ----
 // Puzzle data lives in IndexedDB; localStorage keeps the small index (sp_idx) and each puzzle's progress (sp_s_<id>).
