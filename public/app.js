@@ -295,8 +295,16 @@ function status(x){const s=x.s;if(s?.done)return ['done',`Solved · ${clockText(
   const f=s?s.v.filter(Boolean).length-x.m.ng:0;
   return ['',f||s?.t?`${f}/${x.m.nf} filled · ${clockText(s.t||0)}`:'Not started']}
 let query='';
-const shownList=()=>lib.filter(x=>[...filters].every(f=>x.m.f.includes(f))&&(!query||(/^\d+$/.test(query)?numOf(x)===+query:(x.m.t+' '+x.m.a).toLowerCase().includes(query.toLowerCase()))))
+const solved=x=>!!x.s?.done,SF={all:()=>true,todo:x=>!solved(x),done:solved};
+const baseList=()=>lib.filter(x=>[...filters].every(f=>x.m.f.includes(f))&&(!query||(/^\d+$/.test(query)?numOf(x)===+query:(x.m.t+' '+x.m.a).toLowerCase().includes(query.toLowerCase()))))
   .sort((a,b)=>(numOf(a)??1e9)-(numOf(b)??1e9)||a.added-b.added);
+const shownList=()=>baseList().filter(SF[settings.sf]||SF.all);
+// Pages follow the Adventure numbers (1–100, 101–200, …); puzzles without a number follow in pages of 100.
+function pagesOf(xs){const P=[],by={},rest=xs.filter(x=>!numOf(x));
+  xs.forEach(x=>{const n=numOf(x);if(!n)return;const k=Math.ceil(n/100);if(!by[k])P.push(by[k]={key:'n'+k,label:`${k*100-99}–${k*100}`,items:[]});by[k].items.push(x)});
+  const other=P.length?'Other':'';
+  for(let j=0;j<rest.length;j+=100)P.push({key:'o'+j/100,label:other&&rest.length<=100?other:`${other} ${j+1}–${Math.min(j+100,rest.length)}`.trim(),items:rest.slice(j,j+100)});
+  return P}
 // Previews draw when their card scrolls near the screen; the result is kept until the puzzle's progress changes.
 const sig=x=>x.s?x.s.v.join('')+x.s.co.join(''):'';
 const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){io.unobserve(e.target);thumb(e.target)}}),{rootMargin:'600px 0px'});
@@ -304,27 +312,29 @@ async function thumb(el){const x=lib.find(y=>y.id===el.dataset.t);if(!x)return;
   if(x.th?.sig!==sig(x)){try{const p=x.p||refresh(x,parse(rawOf(await idb('readonly',s=>s.get(x.id))),x.src));x.th={sig:sig(x),...svg(p,x.s,{thumb:1})}}catch{return}}
   el.dataset.t='';el.setAttribute('viewBox',x.th.vb);el.innerHTML=x.th.h}
 function renderLib(){
+  const B=baseList(),n={all:B.length,todo:B.filter(SF.todo).length,done:B.filter(SF.done).length},sf=SF[settings.sf]?settings.sf:'all';
+  $('seg').hidden=lib.length<2;
+  $('seg').innerHTML=[['all','All'],['todo','Unsolved'],['done','Solved']].map(([k,l])=>`<button data-sf="${k}" class="${sf===k?'on':''}" aria-pressed="${sf===k}">${l}<small>${n[k]}</small></button>`).join('');
   const all={};lib.forEach(x=>x.m.f.forEach(f=>all[f]=(all[f]||0)+1));
   [...filters].forEach(f=>{if(!all[f])filters.delete(f)});
   const keys=Object.keys(all).sort((a,b)=>(/×/.test(b)-/×/.test(a))||all[b]-all[a]||a.localeCompare(b));
   $('chips').hidden=keys.length<2;$('tools').hidden=lib.length<2;
   $('chips').innerHTML=keys.map(f=>`<button data-f="${esc(f)}" class="${filters.has(f)?'on':''}" aria-pressed="${filters.has(f)}">${esc(f)}<small>${all[f]}</small></button>`).join('');
-  shown=shownList();shownAt=0;io.disconnect();more.disconnect();
-  $('list').innerHTML=shown.length?'':`<li class="empty">${lib.length?'No puzzles match.':'No puzzles yet. Tap Import to add links, or load the Sudoku Adventure series.'}</li>`;
-  page();
+  const P=pagesOf(shownList()),i=Math.max(0,P.findIndex(p=>p.key===settings.pg)),pg=P[i];pages=P;pageAt=i;io.disconnect();
+  $('list').innerHTML=pg?pg.items.map(card).join(''):`<li class="empty">${lib.length?(sf==='done'&&!query&&!filters.size?'No solved puzzles yet.':'No puzzles match.'):'No puzzles yet. Tap Import to add links, or load the Sudoku Adventure series.'}</li>`;
+  $('list').querySelectorAll('svg[data-t]:not([data-t=""])').forEach(el=>io.observe(el));
+  $('pager').hidden=P.length<2;
+  $('pgsel').innerHTML=P.map((p,k)=>`<option value="${k}"${k===i?' selected':''}>${p.label} (${p.items.length})</option>`).join('');
+  $('pgprev').disabled=i===0;$('pgnext').disabled=i===P.length-1;
+  $('pgbot').hidden=i>=P.length-1;if(P[i+1])$('pgbot').textContent=`Next: ${P[i+1].label} ›`;
 }
-// The list grows by 80 cards as its end scrolls near the screen, so a library of 1,400 opens as fast as one of 80.
-let shown=[],shownAt=0;
+let pages=[],pageAt=0;
+const goPage=(k,top)=>{if(!pages[k])return;settings.pg=pages[k].key;store.set('sp_settings',settings);renderLib();if(top)$('seg').scrollIntoView({block:'start'})};
+$('pgprev').onclick=()=>goPage(pageAt-1);$('pgnext').onclick=()=>goPage(pageAt+1);$('pgbot').onclick=()=>goPage(pageAt+1,true);
+$('pgsel').onchange=e=>goPage(+e.target.value);
+$('seg').onclick=e=>{const k=e.target.closest('[data-sf]')?.dataset.sf;if(!k)return;settings.sf=k;store.set('sp_settings',settings);renderLib()};
 const card=x=>{const [cls,txt]=status(x),num=numOf(x),th=x.th?.sig===sig(x)?x.th:null;
   return `<li><button class="open" data-o="${x.id}"><svg viewBox="${th?th.vb:'0 0 1 1'}" data-t="${th?'':x.id}" aria-hidden="true">${th?th.h:''}</svg><span><b>${num?num+' · ':''}${esc(x.m.t)}</b>${x.m.a?`<span class="by">by ${esc(x.m.a)}</span>`:''}<span class="tags">${x.m.f.filter(f=>!/×/.test(f)).map(f=>`<i>${esc(f)}</i>`).join('')}</span><span class="st ${cls}">${txt}</span></span></button>${editing?`<span class="edits">${x.s?`<button data-r="${x.id}">Reset</button>`:''}<button class="delb" data-d="${x.id}">Delete</button></span>`:''}</li>`};
-const more=new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting))page()},{rootMargin:'800px 0px'});
-function page(){
-  const L=$('list'),end=L.querySelector('.more');if(end)end.remove();more.disconnect();
-  const next=shown.slice(shownAt,shownAt+=80);if(!next.length)return;
-  L.insertAdjacentHTML('beforeend',next.map(card).join('')+(shownAt<shown.length?'<li class="more" aria-hidden="true"></li>':''));
-  L.querySelectorAll('svg[data-t]:not([data-t=""])').forEach(el=>io.observe(el));
-  const m=L.querySelector('.more');if(m)more.observe(m);
-}
 $('chips').onclick=e=>{const f=e.target.closest('[data-f]')?.dataset.f;if(!f)return;filters.has(f)?filters.delete(f):filters.add(f);renderLib()};
 $('q').oninput=e=>{query=e.target.value.trim();renderLib()};
 $('next').onclick=()=>{const x=shownList().find(x=>!x.s?.done&&!x.m.f.includes('Needs SudokuPad'));if(x){pushed=true;location.hash=x.id}else $('impmsg').textContent='Every puzzle in this list is solved.'};
