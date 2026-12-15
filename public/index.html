@@ -59,10 +59,10 @@ textarea{width:100%;min-height:84px;font-size:16px;border:1px solid var(--line);
 #back{font-size:24px;padding:0 14px}
 .bw{position:relative;width:min(100%,560px,calc((100dvh - 400px) * var(--ar,1)));margin:0 auto}
 #board{width:100%;aspect-ratio:1;display:block;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-#card{position:absolute;inset:0;background:color-mix(in srgb,var(--bg) 96%,transparent);border:1px solid var(--line);border-radius:12px;padding:16px;overflow:auto;display:flex;flex-direction:column;gap:10px;animation:cardin 200ms ease-out;transform-origin:center}
+#card{position:absolute;inset:0;background:color-mix(in srgb,var(--bg) 96%,transparent);border:1px solid var(--line);border-radius:12px;padding:16px;overflow:hidden;display:flex;flex-direction:column;gap:10px;animation:cardin 200ms ease-out;transform-origin:center}
 @keyframes cardin{from{scale:.97;opacity:0}}
 #card h2{margin:0;font-size:20px}#card .by{color:var(--mute);margin-top:-6px}
-#rulestxt{white-space:pre-line;margin:0;flex:1;font-size:15px}
+#rulestxt{white-space:pre-line;margin:0;flex:1;min-height:0;overflow:auto;font-size:15px}
 #needtxt{margin:0;font-size:14px;color:var(--acc)}
 @media (prefers-color-scheme:dark){.ul{opacity:.4}}
 #card .row{margin:0}#card a{color:var(--mute);font-size:14px;align-self:center}
