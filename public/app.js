@@ -291,6 +291,19 @@ async function init(){
   route();
 }
 
+// ---- appearance ----
+// System, Light or Dark. light-dark() in the CSS follows color-scheme; the dark class covers what it can't, like opacity.
+const darkQ=matchMedia('(prefers-color-scheme: dark)');
+function theme(t){if(t){settings.theme=t;store.set('sp_settings',settings)}t=settings.theme||'auto';const d=t==='dark'||t==='auto'&&darkQ.matches,r=document.documentElement;
+  r.classList.add('theme-switching');r.style.colorScheme=t==='auto'?'light dark':t;r.classList.toggle('dark',d);
+  document.querySelectorAll('meta[name=theme-color]').forEach(m=>m.content=d?'#000000':'#f2f2f7');
+  document.querySelectorAll('.theme').forEach(e=>e.innerHTML=[['auto','System'],['light','Light'],['dark','Dark']].map(([k,l])=>`<button data-th="${k}" class="${t===k?'on':''}" aria-pressed="${t===k}">${l}</button>`).join(''));
+  requestAnimationFrame(()=>requestAnimationFrame(()=>r.classList.remove('theme-switching')))}
+darkQ.addEventListener('change',()=>theme());
+document.addEventListener('click',e=>{const k=e.target.closest('[data-th]')?.dataset.th;if(k)theme(k)});
+theme();
+
+
 // ---- sheets ----
 // Sheets slide back down before they close.
 const shut=d=>{if(!d.open||d.dataset.closing)return;if(reduced())return d.close();d.dataset.closing=1;const o={duration:220,easing:'cubic-bezier(.4,0,1,1)'};

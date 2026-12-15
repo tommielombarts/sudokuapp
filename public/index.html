@@ -149,7 +149,12 @@ input[role=switch]:checked{background:#34c759}input[role=switch]:checked::after{
 #card h2{margin:0;font-size:13px;font-weight:400;text-transform:uppercase;letter-spacing:.02em;color:var(--mute)}
 #rulestxt{white-space:pre-line;margin:0;flex:1;min-height:0;overflow:auto;font-size:15px;line-height:1.4}
 #needtxt{margin:0;font-size:14px;color:var(--acct)}
-@media (prefers-color-scheme:dark){.ul{opacity:.4}.ln{opacity:.55}}
+.dark .ul{opacity:.4}.dark .ln{opacity:.55}
+.theme-switching *{transition:none!important}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;padding:2px;background:var(--fill);border-radius:9px}
+.seg button{min-height:30px;border-radius:7px;background:none;font-size:14px;padding:0 4px;transition:scale 150ms ease-out,background-color 200ms ease-out}
+.seg .on{background:var(--seg);color:var(--ink);font-weight:600;box-shadow:0 3px 8px rgba(0,0,0,.12),0 3px 1px rgba(0,0,0,.04)}
+#menu .seg button{display:block;min-height:30px;padding:0 4px;border-radius:7px;text-align:center;font-size:14px}#menu .seg .on{background:var(--seg)}#menu .seg button+button{border:0}#menu .tset{padding:10px 12px 12px}#menu .tset span{display:block;font-size:13px;color:var(--mute);margin:0 4px 6px}
 /* Entered digits and marks get a thin outline in the background colour, so they stay readable over lines and shading */
 #board .ud,#board .um{paint-order:stroke;stroke:var(--bg);stroke-linejoin:round}#board .ud{stroke-width:.06}#board .um{stroke-width:.035}
 #card .row{margin:0}#card a{color:var(--acct);font-size:15px;align-self:center;text-decoration:none}
@@ -179,6 +184,8 @@ input[role=switch]:checked{background:#34c759}input[role=switch]:checked::after{
     <div class="group adv"></div>
     <h3 class="ghead">Your own links</h3>
     <div class="group"><textarea id="links" placeholder="Paste SudokuPad or f-puzzles links, one per line"></textarea><div class="row"><button id="imp" class="on">Add links</button></div></div>
+    <h3 class="ghead">Appearance</h3>
+    <div class="group" style="padding:8px"><div class="seg theme"></div></div>
     <h3 class="ghead">Backup</h3>
     <div class="group row" style="margin-top:0"><button id="exp">Export library</button><button id="rst">Restore</button><input id="rstfile" type="file" accept=".json,application/json" hidden></div>
   </div></dialog>
@@ -195,7 +202,7 @@ input[role=switch]:checked{background:#34c759}input[role=switch]:checked::after{
 </section>
 <section id="pv" class="view" hidden>
   <div class="nav"><button id="back" class="tx" aria-label="Library"><svg viewBox="0 0 12 20" width="12" height="20" aria-hidden="true"><path d="M10 2 2 10l8 8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Library</button><span class="sp"></span><span id="clock"></span><button id="info" class="ic" aria-label="Rules"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><circle class="bg" cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="1.8"/><circle class="fg" cx="12" cy="7.7" r="1.2" fill="currentColor"/><path class="fg" d="M12 11v6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button><button id="more" class="ic" aria-label="Puzzle options" aria-expanded="false"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><circle class="bg" cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="1.8"/><g class="fg" fill="currentColor" stroke-width="0"><circle cx="7.6" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="16.4" cy="12" r="1.3"/></g></svg></button>
-    <div id="menu" class="pop" role="menu" hidden><label class="sw"><span>Mark conflicts while playing</span><input type="checkbox" id="live" role="switch"></label><button data-a="check">Check</button><button id="mreset" class="delb">Reset puzzle</button></div></div>
+    <div id="menu" class="pop" role="menu" hidden><div class="tset"><span>Appearance</span><div class="seg theme"></div></div><label class="sw"><span>Mark conflicts while playing</span><input type="checkbox" id="live" role="switch"></label><button data-a="check">Check</button><button id="mreset" class="delb">Reset puzzle</button></div></div>
   <div class="phead"><b id="ttl"></b><span id="by"></span></div>
   <div class="bw"><svg id="board"></svg>
     <div id="card" hidden><h2>Rules</h2><p id="rulestxt"></p><p id="needtxt" hidden></p>
