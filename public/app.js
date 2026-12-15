@@ -321,7 +321,8 @@ function renderLib(){
   $('chips').hidden=keys.length<2;$('tools').hidden=lib.length<2;
   $('chips').innerHTML=keys.map(f=>`<button data-f="${esc(f)}" class="${filters.has(f)?'on':''}" aria-pressed="${filters.has(f)}">${esc(f)}<small>${all[f]}</small></button>`).join('');
   const P=pagesOf(shownList()),i=Math.max(0,P.findIndex(p=>p.key===settings.pg)),pg=P[i];pages=P;pageAt=i;io.disconnect();
-  $('list').innerHTML=pg?pg.items.map(card).join(''):`<li class="empty">${lib.length?(sf==='done'&&!query&&!filters.size?'No solved puzzles yet.':'No puzzles match.'):'No puzzles yet. Tap Import to add links, or load the Sudoku Adventure series.'}</li>`;
+  $('welcome').hidden=lib.length>0&&!job?.adv;advUI();
+  $('list').innerHTML=pg?pg.items.map(card).join(''):lib.length?`<li class="empty">${sf==='done'&&!query&&!filters.size?'No solved puzzles yet.':'No puzzles match.'}</li>`:'';
   $('list').querySelectorAll('svg[data-t]:not([data-t=""])').forEach(el=>io.observe(el));
   $('pager').hidden=P.length<2;
   $('pgsel').innerHTML=P.map((p,k)=>`<option value="${k}"${k===i?' selected':''}>${p.label} (${p.items.length})</option>`).join('');
@@ -342,17 +343,30 @@ $('list').onclick=e=>{const o=e.target.closest('[data-o]')?.dataset.o,d=e.target
   if(o&&!editing){pushed=true;location.hash=o}
   if(r){const x=lib.find(y=>y.id===r);if(x&&confirm(`Clear all progress and the timer for “${x.m.t}”?`)){x.s=null;localStorage.removeItem('sp_s_'+x.id);delete hist[x.id];renderLib()}}
   if(d){const x=lib.find(y=>y.id===d);if(x&&confirm(`Delete “${x.m.t}” and its progress?`)){lib=lib.filter(y=>y.id!==d);saveIdx();localStorage.removeItem('sp_s_'+d);idb('readwrite',s=>s.delete(d));renderLib()}}};
-$('impbtn').onclick=()=>{const open=$('imppanel').hidden;$('imppanel').hidden=!open;$('impbtn').setAttribute('aria-expanded',open);$('impbtn').classList.toggle('on',open)};
+const impPanel=open=>{$('imppanel').hidden=!open;$('impbtn').setAttribute('aria-expanded',open);$('impbtn').classList.toggle('on',open)};
+$('impbtn').onclick=()=>impPanel($('imppanel').hidden);
+$('pastebtn').onclick=()=>{impPanel(true);$('links').focus()};
 $('editbtn').onclick=()=>{editing=!editing;$('editbtn').textContent=editing?'Done':'Edit';$('editbtn').classList.toggle('on',editing);$('editbtn').setAttribute('aria-pressed',editing);renderLib()};
 // SudokuPad links are kept in one form, so the same puzzle is never added twice: no beta host, no query except the nogrid setting.
 const canon=l=>/^https?:\/\/(beta\.)?sudokupad\.app\//.test(l)?l.replace('://beta.sudokupad.app','://sudokupad.app').replace(/\?(?![^#]*setting-nogrid)[^#]*/,''):l;
-let busy=false;
-async function add(text){
+// The Sudoku Adventure list ships with the app; its rows show how much of it is on this device.
+let busy=false,job=null,advList=null;
+const advLoad=async()=>advList||(advList=[...new Set((await (await fetch('adventure.txt')).text()).split(/\s+/).filter(Boolean).map(canon))]);
+function advUI(){
+  let h;if(!advList)h='<p>The puzzle list needs a connection the first time.</p>';
+  else{const N=advList.length,have=new Set(lib.map(x=>x.src)),k=advList.filter(l=>have.has(l)).length,mb=n=>Math.max(1,Math.round(n*1.6/1000)),fmt=n=>n.toLocaleString('en');
+    h=job?.adv?`<p>Downloading ${fmt(job.n)} of ${fmt(job.of)}…</p><progress value="${job.n}" max="${job.of}"></progress>`
+     :k===N?`<p class="ok">All ${fmt(N)} puzzles are on this device and play offline.</p>`
+     :k?`<p>${fmt(k)} of ${fmt(N)} puzzles downloaded.</p><button class="advgo on"${busy?' disabled':''}>Download the other ${fmt(N-k)}</button>`
+     :`<p>The full series: ${fmt(N)} puzzles, about ${mb(N)} MB. Download once, then play offline.</p><button class="advgo on"${busy?' disabled':''}>Download all</button>`}
+  document.querySelectorAll('.adv').forEach(e=>e.innerHTML=h)}
+$('lv').addEventListener('click',async e=>{if(!e.target.closest('.advgo'))return;try{add((await advLoad()).join('\n'),true)}catch{$('impmsg').textContent='Could not load the Sudoku Adventure list.'}});
+async function add(text,adv){
   if(busy)return;const msg=t=>$('impmsg').textContent=t;
   const have=new Set(lib.map(x=>x.src)),all=[...new Set(text.split(/\s+/).filter(Boolean).map(canon))],todo=all.filter(l=>!have.has(l));
   if(!todo.length)return msg(all.length?'Already in your library.':'');
-  busy=true;$('imp').disabled=$('adv').disabled=true;
-  let ok=0,off=false,batch=[],flushes=0;const bad=[],q=todo.slice(),show=()=>msg(`Downloading ${ok+bad.length} of ${todo.length}…`);
+  busy=true;$('imp').disabled=true;
+  let ok=0,off=false,batch=[],flushes=0;const bad=[],q=todo.slice(),show=()=>{job={adv,n:ok+bad.length,of:todo.length};msg(`Downloading ${job.n} of ${job.of}…`);advUI()};
   const flush=async()=>{if(!batch.length)return;const b=batch;batch=[];await idb('readwrite',s=>{b.forEach(([x,d])=>s.put(d,x.id))});lib.push(...b.map(([x])=>x));saveIdx();if(++flushes%4===0&&!$('lv').hidden)renderLib()};
   const work=async()=>{while(q.length&&!off){const l=q.shift();
     try{const d=await decode(l),p=parse(rawOf(d),l);batch.push([{id:newId(),src:l,added:Date.now(),m:metaOf(p),s:null},d]);ok++;if(batch.length>=25)await flush()}
@@ -360,11 +374,10 @@ async function add(text){
     show()}};
   show();
   try{await Promise.all([work(),work(),work(),work()]);await flush()}catch{bad.push('could not save to this device')}
-  busy=false;$('imp').disabled=$('adv').disabled=false;renderLib();
-  msg([ok&&`Added ${ok}.`,todo.length<all.length&&`${all.length-todo.length} already in your library.`,bad.length&&`Failed ${bad.length}: ${[...new Set(bad)].slice(0,3).join('; ')}`,off&&`Connection lost with ${q.length} to go: tap again to continue.`].filter(Boolean).join(' '));
+  busy=false;job=null;$('imp').disabled=false;if(off&&!adv)$('links').value=q.join('\n');renderLib();
+  msg([ok&&`Added ${ok.toLocaleString('en')}.`,todo.length<all.length&&`${all.length-todo.length} already in your library.`,bad.length&&`Failed ${bad.length}: ${[...new Set(bad)].slice(0,3).join('; ')}`,off&&(adv?`Connection lost. Open Import to download the other ${q.length.toLocaleString('en')}.`:`Connection lost with ${q.length} to go. They are back in the box: tap Add links again.`)].filter(Boolean).join(' '));
 }
 $('imp').onclick=()=>{const v=$('links').value;$('links').value='';add(v)};
-$('adv').onclick=async()=>{try{add(await (await fetch('adventure.txt')).text())}catch{$('impmsg').textContent='Could not load the Sudoku Adventure list.'}};
 $('exp').onclick=async()=>{
   const keys=await idb('readonly',s=>s.getAllKeys()),vals=await idb('readonly',s=>s.getAll()),data={};keys.forEach((k,i)=>data[k]=vals[i]);
   const name=`sudoku-library-${new Date().toISOString().slice(0,10)}.json`,file=new File([JSON.stringify({app:'sudokuapp',v:2,lib:lib.map(({id,src,added,s})=>({id,src,added,s})),data})],name,{type:'application/json'});
@@ -533,6 +546,6 @@ addEventListener('keydown',e=>{if(e.target.tagName==='TEXTAREA'||e.target.tagNam
     for(let k=0;k<R*C;k++){const r=j/C|0,c=j%C;j=((r+d[0]+R)%R)*C+(c+d[1]+C)%C;if(play[j])break}
     if(!e.shiftKey)sel.clear();sel.add(j);draw();e.preventDefault()}});
 document.addEventListener('touchstart',()=>{},{passive:true});
-renderModes();init();
+renderModes();init();advLoad().then(advUI,()=>{});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 }
