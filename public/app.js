@@ -201,7 +201,7 @@ function fpuzLayers(q,p,{cells,lk,outs,texts,gcages}){
     o+=`<text x="${x-.08*dx}" y="${y+.12-.08*dy}" font-size=".34" text-anchor="middle" fill="currentColor">${esc(v)}</text><polyline points="${x+.28*dx},${y+.28*dy} ${x2},${y2}" fill="none" stroke="currentColor" stroke-width=".03"/><polyline points="${num(x2-k*Math.cos(a-.6))},${num(y2-k*Math.sin(a-.6))} ${x2},${y2} ${num(x2-k*Math.cos(a+.6))},${num(y2-k*Math.sin(a+.6))}" fill="none" stroke="currentColor" stroke-width=".03"/>`});
   outs.forEach(([[r,c],v])=>o+=`<text x="${c+.5}" y="${r+.5}" font-size=".4" text-anchor="middle" dominant-baseline="central" fill="currentColor">${esc(v)}</text>`);
   texts.forEach(([[r,c],v,sz,fc])=>o+=`<text x="${c+.5}" y="${r+.5}" font-size="${sz*.8}" text-anchor="middle" dominant-baseline="central" style="fill:${col(fc)}">${esc(v)}</text>`);
-  q.u=u;q.o=o;q.labels=labels;
+  q.u=u?`<g class="ul">${u}</g>`:'';q.o=o;q.labels=labels;
 }
 function sclLayers(q,j,cs,vis,texts){
   const {R,C}=q,pts=w=>(w||[]).filter(a=>Array.isArray(a)&&a.length===2).map(a=>a.map(Number));
@@ -219,9 +219,10 @@ function sclLayers(q,j,cs,vis,texts){
     return op!=null?`<g opacity="${+op}">${s}</g>`:s};
   let u='',o='';
   (j.underlays||[]).forEach(x=>u+=shape(x));
-  (j.lines||[]).forEach(l=>{const w=+l.thickness||2,sty=`stroke:${col(l.color||'#000')};fill:${l.fill?col(l.fill):'none'}`,cap=l['stroke-linecap']||'round',join=l['stroke-linejoin']||'round',dash=l['stroke-dasharray']?` stroke-dasharray="${esc(l['stroke-dasharray'])}"`:'';
+  o+='<g class="ln">';(j.lines||[]).forEach(l=>{const w=+l.thickness||2,sty=`stroke:${col(l.color||'#000')};fill:${l.fill?col(l.fill):'none'}`,cap=l['stroke-linecap']||'round',join=l['stroke-linejoin']||'round',dash=l['stroke-dasharray']?` stroke-dasharray="${esc(l['stroke-dasharray'])}"`:'';
     if(l.d)o+=`<path d="${esc(l.d)}" transform="scale(${num(1/cs)})" style="${sty}" stroke-width="${w}" stroke-linecap="${esc(cap)}" stroke-linejoin="${esc(join)}"${dash}/>`;
     else{const P=pts(l.wayPoints);if(P.length<2)return;P.forEach(([r,c])=>ext(c,r));o+=`<polyline points="${P.map(([r,c])=>`${c},${r}`).join(' ')}" style="${sty}" stroke-width="${num(w/cs)}" stroke-linecap="${esc(cap)}" stroke-linejoin="${esc(join)}"${dash}/>`}});
+  o+='</g>';
   (j.arrows||[]).forEach(a=>{const P=pts(a.wayPoints);if(P.length<2)return;P.forEach(([r,c])=>ext(c,r));const w=num((+a.thickness||2)/cs),cl=col(a.color||'#000'),k=+a.headLength||.3;
     const [r1,c1]=P[P.length-2],[r2,c2]=P[P.length-1],an=Math.atan2(r2-r1,c2-c1);
     o+=`<polyline points="${P.map(([r,c])=>`${c},${r}`).join(' ')}" fill="none" style="stroke:${cl}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/><polyline points="${num(c2-k*Math.cos(an-.7))},${num(r2-k*Math.sin(an-.7))} ${c2},${r2} ${num(c2-k*Math.cos(an+.7))},${num(r2-k*Math.sin(an+.7))}" fill="none" style="stroke:${cl}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`});
@@ -255,10 +256,10 @@ function svg(p,s,o={}){
     if(!has(r-1,c))e+=`M${c} ${r+w}H${c+1}`;if(!has(r+1,c))e+=`M${c} ${r+1-w}H${c+1}`;if(!has(r,c-1))e+=`M${c+w} ${r}V${r+1}`;if(!has(r,c+1))e+=`M${c+1-w} ${r}V${r+1}`});
     h+=`<path d="${e}" fill="none" style="stroke:var(--sell)" stroke-width=".07"/>`}
   for(let i=0;i<N;i++){const r=i/C|0,c=i%C,v=s?s.v[i]:given[i];
-    if(v)h+=`<text x="${c+.5}" y="${r+.72}" font-size=".62" text-anchor="middle" ${given[i]?'fill="currentColor" font-weight="600"':`style="fill:${B.has(i)?'#e03131':'var(--user)'}"`}>${v}</text>`;
+    if(v)h+=`<text x="${c+.5}" y="${r+.72}" font-size=".62" text-anchor="middle" ${given[i]?'fill="currentColor" font-weight="600"':`class="ud" style="fill:${B.has(i)?'var(--bad)':'var(--user)'}"`}>${v}</text>`;
     else if(s&&!o.thumb){const pos=labels.has(i)?POSL:POS;
-      [...s.cr[i]].forEach((d,k)=>h+=`<text x="${c+pos[k][0]}" y="${r+pos[k][1]-.04}" font-size=".22" text-anchor="middle" style="fill:var(--user)">${d}</text>`);
-      if(s.ce[i])h+=`<text x="${c+.5}" y="${r+.57}" font-size="${s.ce[i].length>4?.17:.24}" text-anchor="middle" style="fill:var(--user)">${s.ce[i]}</text>`}}
+      [...s.cr[i]].forEach((d,k)=>h+=`<text x="${c+pos[k][0]}" y="${r+pos[k][1]-.04}" font-size=".22" text-anchor="middle" class="um" style="fill:var(--user)">${d}</text>`);
+      if(s.ce[i])h+=`<text x="${c+.5}" y="${r+.57}" font-size="${s.ce[i].length>4?.17:.24}" text-anchor="middle" class="um" style="fill:var(--user)">${s.ce[i]}</text>`}}
   if(o.won)for(let i=0;i<N;i++){if(!p.play[i])continue;const r=i/C|0,c=i%C;h+=`<rect class="won" x="${c}" y="${r}" width="1" height="1" fill="#45c46b" style="animation-delay:${(r+c)*45}ms"/>`}
   return {vb:p.vb.join(' '),h};
 }
