@@ -273,7 +273,10 @@ const db=new Promise((ok,no)=>{const r=indexedDB.open('sudokuapp',1);r.onupgrade
 const idb=async(mode,fn)=>{const d=await db;return new Promise((ok,no)=>{const t=d.transaction('data',mode),q=fn(t.objectStore('data'));t.oncomplete=()=>ok(q&&q.result);t.onerror=t.onabort=()=>no(t.error)})};
 const saveIdx=()=>store.set('sp_idx',lib.map(({id,src,added,m})=>({id,src,added,m})));
 const metaOf=p=>({t:p.title,a:p.author,f:p.feats,ng:p.given.filter(Boolean).length,nf:p.given.filter((g,i)=>!g&&p.play[i]).length});
-async function loadP(x){if(!x.p){const d=await idb('readonly',s=>s.get(x.id));if(!d)throw Error('Puzzle data missing');x.p=parse(rawOf(d),x.src)}return x.p}
+// Each parse refreshes the puzzle's index entry, so better badges or counts reach puzzles imported earlier.
+let idxTimer=0;
+const refresh=(x,p)=>{const m=metaOf(p);if(JSON.stringify(m)!==JSON.stringify(x.m)){x.m=m;clearTimeout(idxTimer);idxTimer=setTimeout(saveIdx,500)}return p};
+async function loadP(x){if(!x.p){const d=await idb('readonly',s=>s.get(x.id));if(!d)throw Error('Puzzle data missing');x.p=refresh(x,parse(rawOf(d),x.src))}return x.p}
 const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 async function init(){
   const old=store.get('sp_lib',null);
@@ -298,7 +301,7 @@ const shownList=()=>lib.filter(x=>[...filters].every(f=>x.m.f.includes(f))&&(!qu
 const sig=x=>x.s?x.s.v.join('')+x.s.co.join(''):'';
 const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){io.unobserve(e.target);thumb(e.target)}}),{rootMargin:'600px 0px'});
 async function thumb(el){const x=lib.find(y=>y.id===el.dataset.t);if(!x)return;
-  if(x.th?.sig!==sig(x)){try{const p=x.p||parse(rawOf(await idb('readonly',s=>s.get(x.id))),x.src);x.th={sig:sig(x),...svg(p,x.s,{thumb:1})}}catch{return}}
+  if(x.th?.sig!==sig(x)){try{const p=x.p||refresh(x,parse(rawOf(await idb('readonly',s=>s.get(x.id))),x.src));x.th={sig:sig(x),...svg(p,x.s,{thumb:1})}}catch{return}}
   el.dataset.t='';el.setAttribute('viewBox',x.th.vb);el.innerHTML=x.th.h}
 function renderLib(){
   const all={};lib.forEach(x=>x.m.f.forEach(f=>all[f]=(all[f]||0)+1));
