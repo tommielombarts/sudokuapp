@@ -416,14 +416,18 @@ const impPanel=open=>{const d=$('imppanel');if(open&&!d.open){advUI();d.showModa
 $('impbtn').onclick=()=>impPanel(true);$('impdone').onclick=()=>impPanel(false);
 onBackdrop($('imppanel'),()=>impPanel(false));$('imppanel').onclose=()=>$('impbtn').setAttribute('aria-expanded',false);
 // The sheet follows a finger pulled down by its top bar and closes past a third of its height or on a flick.
-{const d=$('imppanel');let g=null;
+function dragClose(d,close){let g=null;
   d.addEventListener('pointerdown',e=>{if(e.target.closest('.drag')&&!e.target.closest('button'))g={id:e.pointerId,y:e.clientY,on:false,tr:tracker(),h:d.offsetHeight}});
   d.addEventListener('pointermove',e=>{if(!g||e.pointerId!==g.id)return;const dy=e.clientY-g.y;
     if(!g.on){if(dy<8)return;g.on=true;d.setPointerCapture(e.pointerId)}
     g.tr.add(e,dy);d.style.translate=`0 ${Math.max(0,dy)}px`});
   const end=e=>{if(!g||e.pointerId!==g.id)return;const s=g;g=null;if(!s.on)return;const y=Math.max(0,e.clientY-s.y),v=s.tr.v(),go=e.type==='pointerup'&&(y>s.h/3||v>.5)&&v>-.2;
-    spring(y,go?s.h:0,v,x=>d.style.translate=`0 ${x}px`,()=>{if(go){d.close();impPanel(false)}d.style.translate=''})};
+    spring(y,go?s.h:0,v,x=>d.style.translate=`0 ${x}px`,()=>{if(go){d.close();close()}d.style.translate=''})};
   d.addEventListener('pointerup',end);d.addEventListener('pointercancel',end)}
+dragClose($('imppanel'),()=>impPanel(false));
+const setPanel=open=>{const d=$('setpanel');if(open&&!d.open)d.showModal();else if(!open)shut(d);$('setbtn').setAttribute('aria-expanded',open)};
+$('setbtn').onclick=()=>setPanel(true);$('setdone').onclick=()=>setPanel(false);
+onBackdrop($('setpanel'),()=>setPanel(false));$('setpanel').onclose=()=>$('setbtn').setAttribute('aria-expanded',false);dragClose($('setpanel'),()=>setPanel(false));
 $('pastebtn').onclick=()=>{impPanel(true);$('links').focus()};
 $('editbtn').onclick=()=>{editing=!editing;$('lv').classList.toggle('editing',editing);$('editbtn').textContent=editing?'Done':'Edit';$('editbtn').style.fontWeight=editing?600:'';$('editbtn').setAttribute('aria-pressed',editing);renderLib()};
 // SudokuPad links are kept in one form, so the same puzzle is never added twice: no beta host, no query except the nogrid setting.

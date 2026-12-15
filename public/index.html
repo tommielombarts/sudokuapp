@@ -154,7 +154,7 @@ input[role=switch]:checked{background:#34c759}input[role=switch]:checked::after{
 .seg{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;padding:2px;background:var(--fill);border-radius:9px}
 .seg button{min-height:30px;border-radius:7px;background:none;font-size:14px;padding:0 4px;transition:scale 150ms ease-out,background-color 200ms ease-out}
 .seg .on{background:var(--seg);color:var(--ink);font-weight:600;box-shadow:0 3px 8px rgba(0,0,0,.12),0 3px 1px rgba(0,0,0,.04)}
-#menu .seg button{display:block;min-height:30px;padding:0 4px;border-radius:7px;text-align:center;font-size:14px}#menu .seg .on{background:var(--seg)}#menu .seg button+button{border:0}#menu .tset{padding:10px 12px 12px}#menu .tset span{display:block;font-size:13px;color:var(--mute);margin:0 4px 6px}
+
 /* Entered digits and marks get a thin outline in the background colour, so they stay readable over lines and shading */
 #board .ud,#board .um{paint-order:stroke;stroke:var(--bg);stroke-linejoin:round}#board .ud{stroke-width:.06}#board .um{stroke-width:.035}
 /* The solved card rises over the board after the green sweep */
@@ -181,7 +181,7 @@ input[role=switch]:checked{background:#34c759}input[role=switch]:checked::after{
 @media (prefers-reduced-motion:reduce){#card,#won,.pop,.sheet,.sheet::backdrop,.asheet,.asheet::backdrop,.won{animation:none!important}}
 </style></head><body>
 <section id="lv" class="view">
-  <div class="nav"><button id="editbtn" class="tx" aria-pressed="false">Edit</button><span class="ntitle" aria-hidden="true">Sudoku</span><span class="sp"></span><button id="filt" class="ic" aria-label="Filter" aria-expanded="false" hidden><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><circle class="bg" cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path class="fg" d="M7.5 9h9M9.5 12.5h5M11 16h2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button><button id="impbtn" class="ic" aria-label="Import" aria-expanded="false"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M12 4.5v15M4.5 12h15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+  <div class="nav"><button id="editbtn" class="tx" aria-pressed="false">Edit</button><span class="ntitle" aria-hidden="true">Sudoku</span><span class="sp"></span><button id="filt" class="ic" aria-label="Filter" aria-expanded="false" hidden><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><circle class="bg" cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path class="fg" d="M7.5 9h9M9.5 12.5h5M11 16h2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button><button id="setbtn" class="ic" aria-label="Settings" aria-expanded="false"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M10.3 3.2h3.4l.5 2.4 1.6.9 2.3-.8 1.7 2.9-1.8 1.6v1.8l1.8 1.6-1.7 2.9-2.3-.8-1.6.9-.5 2.4h-3.4l-.5-2.4-1.6-.9-2.3.8-1.7-2.9 1.8-1.6v-1.8L3.9 8.6l1.7-2.9 2.3.8 1.6-.9z"/><circle cx="12" cy="12" r="3"/></g></svg></button><button id="impbtn" class="ic" aria-label="Import" aria-expanded="false"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M12 4.5v15M4.5 12h15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
     <div id="fmenu" class="pop" role="menu" hidden></div></div>
   <h1 id="h1">Sudoku</h1>
   <dialog id="imppanel" class="sheet" aria-labelledby="imph"><div class="in">
@@ -191,6 +191,10 @@ input[role=switch]:checked{background:#34c759}input[role=switch]:checked::after{
     <div class="group adv"></div>
     <h3 class="ghead">Your own links</h3>
     <div class="group"><textarea id="links" placeholder="Paste SudokuPad or f-puzzles links, one per line"></textarea><div class="row"><button id="imp" class="on">Add links</button></div></div>
+  </div></dialog>
+  <dialog id="setpanel" class="sheet" aria-labelledby="seth"><div class="in">
+    <div class="drag"><div class="grab"></div>
+    <div class="shead"><h2 id="seth">Settings</h2><button id="setdone" class="tx"><b>Done</b></button></div></div>
     <h3 class="ghead">Appearance</h3>
     <div class="group" style="padding:8px"><div class="seg theme"></div></div>
     <h3 class="ghead">Backup</h3>
@@ -209,7 +213,7 @@ input[role=switch]:checked{background:#34c759}input[role=switch]:checked::after{
 </section>
 <section id="pv" class="view" hidden>
   <div class="nav"><button id="back" class="tx" aria-label="Library"><svg viewBox="0 0 12 20" width="12" height="20" aria-hidden="true"><path d="M10 2 2 10l8 8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Library</button><span class="sp"></span><span id="clock"></span><button id="info" class="ic" aria-label="Rules"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><circle class="bg" cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="1.8"/><circle class="fg" cx="12" cy="7.7" r="1.2" fill="currentColor"/><path class="fg" d="M12 11v6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button><button id="more" class="ic" aria-label="Puzzle options" aria-expanded="false"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><circle class="bg" cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="1.8"/><g class="fg" fill="currentColor" stroke-width="0"><circle cx="7.6" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="16.4" cy="12" r="1.3"/></g></svg></button>
-    <div id="menu" class="pop" role="menu" hidden><div class="tset"><span>Appearance</span><div class="seg theme"></div></div><label class="sw"><span>Mark rule conflicts</span><input type="checkbox" id="live" role="switch"></label><label class="sw" id="wrongrow"><span>Mark wrong digits</span><input type="checkbox" id="wrong" role="switch"></label><label class="sw"><span>Remove marks a digit rules out</span><input type="checkbox" id="auto" role="switch"></label><button data-a="check">Check</button><button id="mreset" class="delb">Reset puzzle</button></div></div>
+    <div id="menu" class="pop" role="menu" hidden><label class="sw"><span>Mark rule conflicts</span><input type="checkbox" id="live" role="switch"></label><label class="sw" id="wrongrow"><span>Mark wrong digits</span><input type="checkbox" id="wrong" role="switch"></label><label class="sw"><span>Remove marks a digit rules out</span><input type="checkbox" id="auto" role="switch"></label><button data-a="check">Check</button><button id="mreset" class="delb">Reset puzzle</button></div></div>
   <div class="phead"><b id="ttl"></b><span id="by"></span></div>
   <div class="bw"><svg id="board"></svg>
     <div id="card" hidden><h2>Rules</h2><p id="rulestxt"></p><p id="needtxt" hidden></p>
