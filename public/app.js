@@ -332,13 +332,8 @@ $('list').onclick=e=>{const o=e.target.closest('[data-o]')?.dataset.o,d=e.target
   if(o&&!editing){pushed=true;location.hash=o}
   if(r){const x=lib.find(y=>y.id===r);if(x&&confirm(`Clear all progress and the timer for “${x.m.t}”?`)){x.s=null;localStorage.removeItem('sp_s_'+x.id);delete hist[x.id];renderLib()}}
   if(d){const x=lib.find(y=>y.id===d);if(x&&confirm(`Delete “${x.m.t}” and its progress?`)){lib=lib.filter(y=>y.id!==d);saveIdx();localStorage.removeItem('sp_s_'+d);idb('readwrite',s=>s.delete(d));renderLib()}}};
-const panel=(btn,pnl)=>{const open=$(pnl).hidden;['imppanel','setpanel'].forEach(x=>$(x).hidden=true);['impbtn','setbtn'].forEach(x=>{$(x).setAttribute('aria-expanded',false);$(x).classList.remove('on')});
-  if(open){$(pnl).hidden=false;$(btn).setAttribute('aria-expanded',true);$(btn).classList.add('on')}};
-$('impbtn').onclick=()=>panel('impbtn','imppanel');
-$('setbtn').onclick=()=>panel('setbtn','setpanel');
+$('impbtn').onclick=()=>{const open=$('imppanel').hidden;$('imppanel').hidden=!open;$('impbtn').setAttribute('aria-expanded',open);$('impbtn').classList.toggle('on',open)};
 $('editbtn').onclick=()=>{editing=!editing;$('editbtn').textContent=editing?'Done':'Edit';$('editbtn').classList.toggle('on',editing);$('editbtn').setAttribute('aria-pressed',editing);renderLib()};
-$('live').checked=!!settings.live;
-$('live').onchange=e=>{settings.live=e.target.checked;store.set('sp_settings',settings)};
 // SudokuPad links are kept in one form, so the same puzzle is never added twice: no beta host, no query except the nogrid setting.
 const canon=l=>/^https?:\/\/(beta\.)?sudokupad\.app\//.test(l)?l.replace('://beta.sudokupad.app','://sudokupad.app').replace(/\?(?![^#]*setting-nogrid)[^#]*/,''):l;
 let busy=false;
@@ -394,7 +389,7 @@ function openPuzzle(x){
   $('rulestxt').textContent=x.p.rules||'Normal sudoku rules apply.';
   $('needtxt').hidden=!x.p.need;$('needtxt').textContent=x.p.need?`This puzzle needs ${x.p.need}, which this app can’t do yet. Open it in SudokuPad to play it fully.`:'';
   const link=/^https?:/.test(x.src||'')?x.src:'';$('splink').hidden=!link;if(link)$('splink').href=link;
-  setMsg();showCard(!st.started);renderModes();showClock();draw();showView('puz');
+  menu(false);setMsg();showCard(!st.started);renderModes();showClock();draw();showView('puz');
 }
 function showCard(on){$('card').hidden=!on;$('info').classList.toggle('on',on);$('start').textContent=st.started?'Continue':'Start';$('reset').hidden=!st.started}
 const start=()=>{st.started=true;save();showCard(false)};
@@ -425,7 +420,11 @@ function renderModes(){
 }
 const setMode=m=>{mode=m;renderModes()};
 // Buttons act on pointerup: after a drag on the board (touch-action:none) Chromium drops the next tap's click.
-function press(b){const d=b.dataset;if(d.m)setMode(d.m);else if(d.k)key(d.k);else if(d.a)key(d.a);else if(b.id==='back')back();else if(b.id==='info')key('rules');else if(b.id==='start')start();else if(b.id==='reset')reset()}
+function press(b){const d=b.dataset;if(d.m)setMode(d.m);else if(d.k)key(d.k);else if(d.a)key(d.a);else if(b.id==='back')back();else if(b.id==='info')key('rules');else if(b.id==='start')start();else if(b.id==='reset')reset();else if(b.id==='more')menu($('menu').hidden);else if(b.id==='mreset'){menu(false);reset()}}
+const menu=on=>{$('menu').hidden=!on;$('more').setAttribute('aria-expanded',on);$('more').classList.toggle('on',on)};
+$('live').checked=!!settings.live;
+$('live').onchange=e=>{settings.live=e.target.checked;store.set('sp_settings',settings);live();draw()};
+addEventListener('pointerdown',e=>{if(!$('menu').hidden&&!e.target.closest('#menu,#more'))menu(false)});
 {let down=null;const pv=$('pv');
   pv.addEventListener('pointerdown',e=>{down=e.target.closest('button')});
   pv.addEventListener('pointerup',e=>{const b=e.target.closest('button');if(b&&b===down&&(e.pointerType!=='mouse'||e.button===0))press(b);down=null});
@@ -449,7 +448,7 @@ function key(k){
   if(k==='del'&&sel.size)edit(()=>sel.forEach(i=>{if(mode==='colour'){st.co[i]=0;return}if(cur.p.given[i])return;if(st.v[i])st.v[i]=0;else if(st.cr[i]||st.ce[i]){st.cr[i]='';st.ce[i]=''}else st.co[i]=0}));
   if(k==='undo')restore(H().u,H().r);
   if(k==='redo')restore(H().r,H().u);
-  if(k==='check')check();
+  if(k==='check'){menu(false);check()}
   if(k==='rules')showCard($('card').hidden);
 }
 const complete=()=>st.v.every((x,i)=>x||!cur.p.play[i]);

@@ -57,7 +57,12 @@ textarea{width:100%;min-height:84px;font-size:16px;border:1px solid var(--line);
 #by{color:var(--mute);font-size:13px}
 #clock{font-variant-numeric:tabular-nums;color:var(--mute);font-size:15px}
 #back{font-size:24px;padding:0 14px}
-.bw{position:relative;width:min(100%,560px,calc((100dvh - 400px) * var(--ar,1)));margin:0 auto}
+#pv .bar{position:relative}#more{padding:0 10px}
+#menu{position:absolute;top:100%;right:0;z-index:5;width:min(300px,100%);display:flex;flex-direction:column;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:6px;box-shadow:0 8px 30px rgba(0,0,0,.18);transform-origin:top right;animation:cardin 150ms ease-out}
+#menu button{border:0;background:none;text-align:left}#menu .delb{color:#e03131}
+#menu label.sw{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;padding:0 12px;cursor:pointer}
+#menu input{width:22px;height:22px;accent-color:var(--ink);margin:0}
+.bw{position:relative;width:min(100%,560px,calc((100dvh - 350px) * var(--ar,1)));margin:0 auto}
 #board{width:100%;aspect-ratio:1;display:block;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #card{position:absolute;inset:0;background:color-mix(in srgb,var(--bg) 96%,transparent);border:1px solid var(--line);border-radius:12px;padding:16px;overflow:hidden;display:flex;flex-direction:column;gap:10px;animation:cardin 200ms ease-out;transform-origin:center}
 @keyframes cardin{from{scale:.97;opacity:0}}
@@ -73,18 +78,16 @@ textarea{width:100%;min-height:84px;font-size:16px;border:1px solid var(--line);
 .modes{grid-template-columns:repeat(4,minmax(0,1fr))}
 .pad{grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,.8fr)}
 .pad .side{color:var(--mute)}
-.checkbtn{width:100%;margin-top:6px}
 .modes svg,.pad svg{display:block;margin:auto}
 #info{padding:0 10px;color:var(--mute)}#info.on{color:var(--bg)}
 .pad button{font-size:21px;font-weight:600;min-height:50px}
 .pad .sw i{display:block;width:26px;height:26px;margin:auto;border-radius:50%;background:var(--c);border:1px solid rgba(0,0,0,.15)}
 .won{animation:won 900ms ease-out both}
 @keyframes won{0%{opacity:0}35%{opacity:.55}100%{opacity:0}}
-@media (prefers-reduced-motion:reduce){.view,#card,.won{animation:none!important}}
+@media (prefers-reduced-motion:reduce){.view,#card,#menu,.won{animation:none!important}}
 </style></head><body>
 <section id="lv" class="view">
-  <div class="bar"><h1>Sudoku</h1><button id="editbtn" aria-pressed="false">Edit</button><button id="impbtn" aria-expanded="false">Import</button><button id="setbtn" aria-expanded="false" aria-label="Settings"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.2"/><circle cx="10" cy="17" r="2.2"/></g></svg></button></div>
-  <div id="setpanel" class="panel" hidden><label class="sw"><input type="checkbox" id="live"><span>Mark conflicts while playing</span></label></div>
+  <div class="bar"><h1>Sudoku</h1><button id="editbtn" aria-pressed="false">Edit</button><button id="impbtn" aria-expanded="false">Import</button></div>
   <div id="imppanel" class="panel" hidden>
     <h2>Add puzzles</h2>
     <textarea id="links" placeholder="Paste SudokuPad or f-puzzles links, one per line"></textarea>
@@ -98,7 +101,8 @@ textarea{width:100%;min-height:84px;font-size:16px;border:1px solid var(--line);
   <ul id="list"></ul>
 </section>
 <section id="pv" class="view" hidden>
-  <div class="bar"><button id="back" aria-label="Library">‹</button><div class="t"><b id="ttl"></b><span id="by"></span></div><button id="info" aria-label="Rules"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="7.6" r="1.3" fill="currentColor"/><path d="M12 11v6.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button><span id="clock"></span></div>
+  <div class="bar"><button id="back" aria-label="Library">‹</button><div class="t"><b id="ttl"></b><span id="by"></span></div><button id="info" aria-label="Rules"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="7.6" r="1.3" fill="currentColor"/><path d="M12 11v6.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button><span id="clock"></span><button id="more" aria-label="Puzzle options" aria-expanded="false"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><g fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></g></svg></button>
+    <div id="menu" role="menu" hidden><label class="sw"><span>Mark conflicts while playing</span><input type="checkbox" id="live" role="switch"></label><button data-a="check">Check</button><button id="mreset" class="delb">Reset puzzle</button></div></div>
   <div class="bw"><svg id="board"></svg>
     <div id="card" hidden><h2 id="ctitle"></h2><div class="by" id="cby"></div><p id="rulestxt"></p><p id="needtxt" hidden></p>
       <div class="row"><button id="start" class="on">Start</button><button id="reset">Reset</button></div><a id="splink" target="_blank" rel="noopener">Open in SudokuPad</a></div>
@@ -107,7 +111,6 @@ textarea{width:100%;min-height:84px;font-size:16px;border:1px solid var(--line);
     <div id="msg"></div>
     <div class="modes" id="modes"></div>
     <div class="pad" id="pad"></div>
-    <button data-a="check" class="checkbtn">Check</button>
   </div>
 </section>
 <script src="lz-string.min.js"></script>
