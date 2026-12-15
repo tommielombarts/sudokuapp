@@ -560,7 +560,7 @@ function renderModes(){
 }
 const setMode=m=>{mode=m;renderModes()};
 // Buttons act on pointerup: after a drag on the board (touch-action:none) Chromium drops the next tap's click.
-function press(b){const d=b.dataset;if(d.m)setMode(d.m);else if(d.k)key(d.k);else if(d.a)key(d.a);else if(b.id==='back')back();else if(b.id==='info')key('rules');else if(b.id==='start')start();else if(b.id==='reset')reset();else if(b.id==='more')menu($('menu').hidden);else if(b.id==='mreset'){menu(false);reset()}else if(b.id==='wonview')showWon(false);else if(b.id==='wonlib'){showWon(false);back()}else if(b.id==='wonnext'){showWon(false);location.replace('#'+b.dataset.id)}}
+function press(b){const d=b.dataset;if(d.m)setMode(d.m);else if(d.k)key(d.k);else if(d.a)key(d.a);else if(b.id==='back')back();else if(b.id==='info')key('rules');else if(b.id==='chk')key('check');else if(b.id==='start')start();else if(b.id==='reset')reset();else if(b.id==='more')menu($('menu').hidden);else if(b.id==='mreset'){menu(false);reset()}else if(b.id==='wonview')showWon(false);else if(b.id==='wonlib'){showWon(false);back()}else if(b.id==='wonnext'){showWon(false);location.replace('#'+b.dataset.id)}}
 const menu=on=>{if(on){const ns=!cur?.p.solution;$('wrong').disabled=ns;$('wrongnote').hidden=!ns}$('menu').hidden=!on;$('more').setAttribute('aria-expanded',on);$('more').classList.toggle('on',on)};
 // Three switches for all puzzles: rule conflicts, digits that differ from the solution, and removing pencil marks a placed digit rules out (on unless switched off).
 $('live').checked=!!settings.live;$('wrong').checked=!!settings.wrong;$('auto').checked=settings.auto!==false;
@@ -656,12 +656,15 @@ function autoSolve(){
   st.done=true;save();wonFlash=true;const x=cur;setTimeout(()=>{wonFlash=false;if(cur===x&&st.done)showWon(true)},1200);
   if(navigator.vibrate)navigator.vibrate(30);
 }
+// Check marks in red, until the next change, the digits that differ from the solution, or rule conflicts when the puzzle has no solution, and sums up in the banner.
 function check(){
-  bad=conflicts();const w=wrongCount();draw();
-  if(st.done)return setMsg();
-  if(bad.size)return setMsg(`${plural(bad.size,'conflicting cell')} marked.`,'warn');
-  if(w)return setMsg(`No conflicts, but ${w} ${w===1?'digit doesn’t':'digits don’t'} match the solution.`,'warn');
-  setMsg(cur.p.solution?'Looks good so far.':'No conflicts so far. This puzzle has no solution to compare with.');
+  const p=cur.p,filled=st.v.filter((x,i)=>x&&!p.given[i]&&p.play[i]).length,open=p.play.filter((x,i)=>x&&!p.given[i]).length;
+  bad=p.solution?new Set(wrongCells()):conflicts();draw();
+  if(st.done)return say(`Solved in ${clockText(st.t)}.`);
+  if(!filled)return say('Nothing to check yet.');
+  const n=bad.size;
+  if(p.solution)return say(n?`${n} ${n===1?'digit is':'digits are'} wrong, marked in red.`:`All correct so far: ${filled} of ${open} cells filled.`);
+  say(n?`${plural(n,'cell')} ${n===1?'breaks':'break'} a rule, marked in red. This puzzle has no solution to compare with.`:`No rule conflicts so far: ${filled} of ${open} cells filled. This puzzle has no solution to compare with.`);
 }
 // selection by pointer drag
 const sv=$('board');let drag=false,adding=true;
