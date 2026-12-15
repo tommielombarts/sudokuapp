@@ -492,7 +492,6 @@ function openPuzzle(x){
   const N=x.p.R*x.p.C;cur=x;if(settings.last!==x.id){settings.last=x.id;store.set('sp_settings',settings)}st=x.s||fresh(N);if(!st.cr||st.v.length!==N)st=fresh(N);
   hist[x.id]=hist[x.id]||{u:[],r:[]};sel=new Set();wonFlash=false;live();
   const num=numOf(x);$('ttl').textContent=(num?num+' · ':'')+x.p.title;$('by').textContent=x.p.author?'by '+x.p.author:'';
-  $('ctitle').textContent=$('ttl').textContent;$('cby').textContent=$('by').textContent;
   $('rulestxt').textContent=x.p.rules||'Normal sudoku rules apply.';
   $('needtxt').hidden=!x.p.need;$('needtxt').textContent=x.p.need?`This puzzle needs ${x.p.need}, which this app can’t do yet. Open it in SudokuPad to play it fully.`:'';
   const link=/^https?:/.test(x.src||'')?x.src:'';$('splink').hidden=!link;if(link)$('splink').href=link;

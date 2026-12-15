@@ -140,7 +140,7 @@ input[role=switch]:checked{background:#34c759}input[role=switch]:checked::after{
 #board{width:100%;aspect-ratio:1;display:block;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #card{position:absolute;inset:-6px;background:color-mix(in srgb,var(--card2) 94%,transparent);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-radius:14px;box-shadow:0 8px 30px rgba(0,0,0,.18);padding:16px;overflow:hidden;display:flex;flex-direction:column;gap:10px;animation:cardin 200ms ease-out;transform-origin:center}
 @keyframes cardin{from{scale:.97;opacity:0}}
-#card h2{margin:0;font-size:20px}#card .by{color:var(--mute);margin-top:-6px;font-size:14px}
+#card h2{margin:0;font-size:13px;font-weight:400;text-transform:uppercase;letter-spacing:.02em;color:var(--mute)}
 #rulestxt{white-space:pre-line;margin:0;flex:1;min-height:0;overflow:auto;font-size:15px;line-height:1.4}
 #needtxt{margin:0;font-size:14px;color:var(--acct)}
 @media (prefers-color-scheme:dark){.ul{opacity:.4}}
@@ -192,7 +192,7 @@ input[role=switch]:checked{background:#34c759}input[role=switch]:checked::after{
     <div id="menu" class="pop" role="menu" hidden><label class="sw"><span>Mark conflicts while playing</span><input type="checkbox" id="live" role="switch"></label><button data-a="check">Check</button><button id="mreset" class="delb">Reset puzzle</button></div></div>
   <div class="phead"><b id="ttl"></b><span id="by"></span></div>
   <div class="bw"><svg id="board"></svg>
-    <div id="card" hidden><h2 id="ctitle"></h2><div class="by" id="cby"></div><p id="rulestxt"></p><p id="needtxt" hidden></p>
+    <div id="card" hidden><h2>Rules</h2><p id="rulestxt"></p><p id="needtxt" hidden></p>
       <div class="row"><button id="start" class="on">Start</button><button id="reset">Reset</button></div><a id="splink" target="_blank" rel="noopener">Open in SudokuPad</a></div>
   </div>
   <div class="ctl">
