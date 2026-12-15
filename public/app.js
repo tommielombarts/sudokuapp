@@ -222,8 +222,7 @@ function sclLayers(q,j,cs,vis,texts){
     if(!isFinite(r)||!isFinite(c))return '';ext(c-w/2,r-h/2);ext(c+w/2,r+h/2);
     const fill=col(o.backgroundColor),stroke=col(o.borderColor),sw=o.borderColor?px(o.thickness??o.borderSize??2):0;
     const tr=o.angle?` transform="rotate(${+o.angle} ${c} ${r})"`:'',sty=`fill:${fill};stroke:${stroke}`;
-    if((fill!=='none'||stroke!=='none')&&w&&h)s+=o.rounded?`<ellipse cx="${c}" cy="${r}" rx="${w/2}" ry="${h/2}"${tr} style="${sty}" stroke-width="${sw}"/>`
-      :`<rect x="${num(c-w/2)}" y="${num(r-h/2)}" width="${w}" height="${h}"${tr} style="${sty}" stroke-width="${sw}"/>`;
+    if((fill!=='none'||stroke!=='none')&&w&&h)s+=`<rect x="${num(c-w/2)}" y="${num(r-h/2)}" width="${w}" height="${h}"${o.rounded?` rx="${num(Math.min(w,h)/2)}"`:''}${tr} style="${sty}" stroke-width="${sw}"/>`;
     if(o.text!=null&&o.text!==''){const fs=px(o.fontSize??16),tw=fs*.32*String(o.text).length;ext(c-tw,r-fs*.5);ext(c+tw,r+fs*.5);const tc=col(o.color||'#000'),ts=o.stroke&&o.stroke!=='none'?`;stroke:${col(o.stroke)};stroke-width:${px(o['stroke-width']??2)};paint-order:stroke`:'';
       s+=`<text x="${c}" y="${r}" font-size="${fs}" text-anchor="middle" dominant-baseline="central"${tr} style="fill:${tc}${ts}">${esc(o.text)}</text>`}
     return op!=null?`<g opacity="${+op}">${s}</g>`:s};
