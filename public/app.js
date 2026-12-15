@@ -48,7 +48,7 @@ const KEYF={killercage:'Killer',thermometer:'Thermo',arrow:'Arrow',renban:'Renba
 const RULEF=[[/killer/i,'Killer'],[/thermo/i,'Thermo'],[/\barrows?\b/i,'Arrow'],[/kropki|white dot|black dot/i,'Kropki'],[/whisper/i,'Whispers'],[/renban/i,'Renban'],[/\bXV\b|\bX and V\b/,'XV'],[/little killer/i,'Little killer'],[/between line/i,'Between lines'],[/palindrom/i,'Palindrome'],[/\bodd\b[^.]*\beven\b|\beven\b[^.]*\bodd\b/i,'Odd/even'],[/parity/i,'Parity'],
   [/region sum/i,'Region sum'],[/sequence line/i,'Sequence lines'],[/\boutside\b/i,'Outside'],[/sandwich/i,'Sandwich'],[/skyscraper/i,'Skyscraper'],[/entropic/i,'Entropic'],[/zipper/i,'Zipper'],[/nabner/i,'Nabner'],[/modular/i,'Modular'],[/x-?sums?\b/i,'X-sums'],[/quadruple/i,'Quadruple'],
   [/anti-?king/i,'Anti-king'],[/anti-?knight/i,'Anti-knight'],[/nonconsecutive|non-consecutive/i,'Nonconsecutive'],[/irregular/i,'Irregular']];
-const NEED=[[/\bfog\b/i,'fog of war'],[/chaos construction|divide the grid into/i,'drawing regions'],[/\bdraw\b[^.]{0,60}\b(loops?|paths?|snakes?|lines?|regions?|walls?|fences?)\b/i,'drawing lines'],[/\bshade (some|each|one|a|an|the|every|\d+)\b/i,'shading cells']];
+const NEED=[[/\bfog\b/i,'fog of war'],[/schr(ö|o)dinger/i,'two digits in one cell'],[/chaos construction|divide the grid into/i,'drawing regions'],[/\bdraw\b[^.]{0,60}\b(loops?|paths?|snakes?|lines?|regions?|walls?|fences?)\b/i,'drawing lines'],[/\bshade (some|each|one|a|an|the|every|\d+)\b/i,'shading cells']];
 const NOROWCOL=/(sudoku )?rules (do not|don['’]t) apply|somedoku|suguru|(may|can) repeat in (rows|columns)/i,NOREG=/latin square|chaos construction|divide the grid into/i;
 const META=/^\s*(title|author|rules|solution|msgcorrect|msgincorrect|msgpartial)\s*:\s*([\s\S]*)$/i;
 function finish(p,rules,feats,need){
@@ -64,7 +64,7 @@ function finish(p,rules,feats,need){
   return p;
 }
 const solArr=(a,N)=>{if(!a||a.length!==N)return {sol:null};const s=[...a].map(x=>String(x));
-  const sol=s.map(x=>/^[1-9]$/.test(x)?+x:0);return {sol:sol.some(Boolean)?sol:null,zero:s.includes('0'),letters:s.some(x=>/^[a-z]$/i.test(x))}};
+  const sol=s.map(x=>/^[1-9]$/.test(x)?+x:x==='0'?10:0);return {sol:sol.some(Boolean)?sol:null,zero:s.includes('0'),letters:s.some(x=>/^[a-z]$/i.test(x))}};
 function norm(p){
   const n=p.size||(p.grid&&p.grid.length)||9,N=n*n,C=n;
   const given=[],reg=[];
@@ -107,7 +107,7 @@ function norm(p){
     groups:[...(NOROWCOL.test(rulesN)?[]:[...rows,...cols]),...(NOREG.test(rulesN)?[]:Object.values(R).filter(g=>g.length===n)),...chk.killer.map(o=>o.c)],
     unsupported:Object.keys(p).filter(k=>!known.includes(k)&&p[k]&&(!Array.isArray(p[k])||p[k].length))};
   fpuzLayers(q,p,{cells,lk,outs,texts,gcages});
-  return finish(q,rules,feats,S.letters?'letters':S.zero?'the digit 0':'');
+  q.zero=!!S.zero;return finish(q,rules,feats,S.letters?'letters':'');
 }
 function normScl(j,src=''){
   const R=j.cells?.length||9,C=Math.max(1,...(j.cells||[]).map(r=>r?.length||0)),N=R*C,cs=+j.cellSize||64;
@@ -133,7 +133,7 @@ function normScl(j,src=''){
   const q={fmt:'scl',R,C,given,reg,play,groups,chk,title:meta.title||'Untitled',author:meta.author||'',solution:S.sol,cages:[],unsupported:[],nogrid:/setting-nogrid=(1|true)/.test(src)};
   sclLayers(q,j,cs,vis,texts);
   const fog=(j.triggereffect||[]).length||(j.foglight||[]).length;
-  return finish(q,String(meta.rules||''),new Set(),fog?'fog of war':S.zero?'the digit 0':'');
+  q.zero=!!S.zero;return finish(q,String(meta.rules||''),new Set(),fog?'fog of war':'');
 }
 // Fit the rules to the puzzle's own solution: a no-repeat group that repeats in the solution is not one, and a variant
 // check type that flags the solution reads this puzzle's rules differently, so it is switched off for the puzzle.
@@ -256,7 +256,7 @@ function svg(p,s,o={}){
     if(!has(r-1,c))e+=`M${c} ${r+w}H${c+1}`;if(!has(r+1,c))e+=`M${c} ${r+1-w}H${c+1}`;if(!has(r,c-1))e+=`M${c+w} ${r}V${r+1}`;if(!has(r,c+1))e+=`M${c+1-w} ${r}V${r+1}`});
     h+=`<path d="${e}" fill="none" style="stroke:var(--sell)" stroke-width=".07"/>`}
   for(let i=0;i<N;i++){const r=i/C|0,c=i%C,v=s?s.v[i]:given[i];
-    if(v)h+=`<text x="${c+.5}" y="${r+.72}" font-size=".62" text-anchor="middle" ${given[i]?'fill="currentColor" font-weight="600"':`class="ud" style="fill:${B.has(i)?'var(--bad)':'var(--user)'}"`}>${v}</text>`;
+    if(v)h+=`<text x="${c+.5}" y="${r+.72}" font-size=".62" text-anchor="middle" ${given[i]?'fill="currentColor" font-weight="600"':`class="ud" style="fill:${B.has(i)?'var(--bad)':'var(--user)'}"`}>${v%10}</text>`;
     else if(s&&!o.thumb){const pos=labels.has(i)?POSL:POS;
       [...s.cr[i]].forEach((d,k)=>h+=`<text x="${c+pos[k][0]}" y="${r+pos[k][1]-.04}" font-size=".22" text-anchor="middle" class="um" style="fill:var(--user)">${d}</text>`);
       if(s.ce[i])h+=`<text x="${c+.5}" y="${r+.57}" font-size="${s.ce[i].length>4?.17:.24}" text-anchor="middle" class="um" style="fill:var(--user)">${s.ce[i]}</text>`}}
@@ -539,7 +539,9 @@ function renderModes(){
   $('modes').innerHTML=MODES.map(([k,l])=>`<button data-m="${k}" class="${mode===k?'on':''}" aria-label="${l}" title="${l}">${icon(k)}</button>`).join('');
   const dk=d=>mode==='colour'?`<button data-k="${d}" class="sw" style="--c:${COLS[d]}" aria-label="Colour ${d}"><i></i></button>`:`<button data-k="${d}">${d}</button>`;
   const side=['<button data-k="del" class="side" aria-label="Erase" title="Erase"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 5H20a1.5 1.5 0 0 1 1.5 1.5v11A1.5 1.5 0 0 1 20 19H8.5L2.5 12z"/><path d="m11.5 9.5 5 5m0-5-5 5"/></g></svg></button>',`<button data-a="undo" class="side" aria-label="Undo" title="Undo">${arrow('')}</button>`,`<button data-a="redo" class="side" aria-label="Redo" title="Redo">${arrow(' style="scale:-1 1"')}</button>`];
-  $('pad').innerHTML=[0,1,2].map(r=>[1,2,3].map(c=>dk(r*3+c)).join('')+side[r]).join('');
+  // A puzzle that uses the digit 0 gets a 0 key at the top of the side column; the board keeps its size.
+  const extra=mode!=='colour'&&cur?.p.zero?'<button data-k="0">0</button>':'';
+  $('pad').innerHTML=`<div class="keys">${[1,2,3,4,5,6,7,8,9].map(dk).join('')}</div><div class="sidec${extra?' four':''}">${extra}${side.join('')}</div>`;
 }
 const setMode=m=>{mode=m;renderModes()};
 // Buttons act on pointerup: after a drag on the board (touch-action:none) Chromium drops the next tap's click.
@@ -562,12 +564,13 @@ function apply(d){
   edit(()=>{
     if(mode==='digit'){const all=cells.every(i=>st.v[i]===d);cells.forEach(i=>st.v[i]=all?0:d)}
     else if(mode==='colour'){const all=[...sel].every(i=>st.co[i]===d);[...sel].forEach(i=>st.co[i]=all?0:d)}
-    else{const f=mode==='corner'?'cr':'ce',emp=cells.filter(i=>!st.v[i]),all=emp.every(i=>st[f][i].includes(d));
-      emp.forEach(i=>{let s=st[f][i].replace(String(d),'');if(!all)s=[...s+d].sort().join('');st[f][i]=s})}});
+    else{const f=mode==='corner'?'cr':'ce',emp=cells.filter(i=>!st.v[i]),all=emp.every(i=>st[f][i].includes(String(d%10)));
+      const ch=String(d%10);emp.forEach(i=>{let s=st[f][i].replace(ch,'');if(!all)s=[...s+ch].sort().join('');st[f][i]=s})}});
 }
 function key(k){
   if(!cur)return;
   if(/^[1-9]$/.test(k))return apply(+k);
+  if(k==='0'&&cur.p.zero&&mode!=='colour')return apply(10);
   if(k==='del'&&sel.size)edit(()=>sel.forEach(i=>{if(mode==='colour'){st.co[i]=0;return}if(cur.p.given[i])return;if(st.v[i])st.v[i]=0;else if(st.cr[i]||st.ce[i]){st.cr[i]='';st.ce[i]=''}else st.co[i]=0}));
   if(k==='undo')restore(H().u,H().r);
   if(k==='redo')restore(H().r,H().u);
@@ -577,35 +580,36 @@ function key(k){
 const complete=()=>st.v.every((x,i)=>x||!cur.p.play[i]);
 // Rule checks by type over a grid of values v (0 = empty). base is rows, columns, regions and no-repeat cages; the rest are variant types.
 function checks(p,v,use=k=>!p.off?.includes(k)){
-  const b=new Set(),C=p.C,K=p.chk,mark=a=>a.forEach(i=>b.add(i)),val=a=>a.map(i=>v[i]);
-  const sum=a=>a.reduce((s,i)=>s+v[i],0),full=a=>a.every(i=>v[i]);
+  // The digit 0 is stored as 10, so 0 can still mean an empty cell; n gives a cell's number.
+  const b=new Set(),C=p.C,K=p.chk,n=i=>v[i]%10,mn=p.zero?0:1,mark=a=>a.forEach(i=>b.add(i)),val=a=>a.map(n);
+  const sum=a=>a.reduce((s,i)=>s+n(i),0),full=a=>a.every(i=>v[i]);
   const dup=g=>{const seen={};g.forEach(i=>{if(!v[i])return;if(seen[v[i]]!==undefined){b.add(i);b.add(seen[v[i]])}seen[v[i]]=i})};
-  const total=(ids,t)=>{if(t===''||isNaN(t=+t)||!ids.length)return;const f=ids.filter(i=>v[i]),s=sum(f);if(full(ids)?s!=t:s+ids.length-f.length>t)mark(f)};
-  const pair=(a,c,ok)=>{if(v[a]&&v[c]&&!ok(v[a],v[c])){b.add(a);b.add(c)}};
+  const total=(ids,t)=>{if(t===''||isNaN(t=+t)||!ids.length)return;const f=ids.filter(i=>v[i]),s=sum(f);if(full(ids)?s!=t:s+(ids.length-f.length)*mn>t)mark(f)};
+  const pair=(a,c,ok)=>{if(v[a]&&v[c]&&!ok(n(a),n(c))){b.add(a);b.add(c)}};
   const on=k=>{const x=K[k];return (Array.isArray(x)?x.length:x)&&use(k)};
   if(use('base'))p.groups.forEach(dup);
   if(on('killer'))K.killer.forEach(o=>total(o.c,o.v));
   if(on('lk'))K.lk.forEach(o=>total(o.c,o.v));
-  if(on('thermo'))K.thermo.forEach(ids=>ids.forEach((i,x)=>ids.forEach((j,y)=>{if(y>x&&v[i]&&v[j]&&v[j]-v[i]<y-x){b.add(i);b.add(j)}})));
+  if(on('thermo'))K.thermo.forEach(ids=>ids.forEach((i,x)=>ids.forEach((j,y)=>{if(y>x&&v[i]&&v[j]&&n(j)-n(i)<y-x){b.add(i);b.add(j)}})));
   if(on('arrow'))K.arrow.forEach(a=>{if(!a.b.length||!full(a.b))return;const t=+val(a.b).join('');
-    a.l.forEach(l=>{const ids=l.filter(i=>!a.b.includes(i)),f=ids.filter(i=>v[i]),s=sum(f);if(full(ids)?s!==t:s+ids.length-f.length>t)mark([...a.b,...f])})});
+    a.l.forEach(l=>{const ids=l.filter(i=>!a.b.includes(i)),f=ids.filter(i=>v[i]),s=sum(f);if(full(ids)?s!==t:s+(ids.length-f.length)*mn>t)mark([...a.b,...f])})});
   if(on('kropki'))K.kropki.forEach(([a,c,k,d])=>pair(a,c,(x,y)=>k?Math.max(x,y)===d*Math.min(x,y):Math.abs(x-y)===d));
   if(on('xv'))K.xv.forEach(([a,c,t])=>pair(a,c,(x,y)=>x+y===(t==='X'?10:5)));
-  if(on('odd'))K.odd.forEach(i=>{if(v[i]&&v[i]%2===0)b.add(i)});
-  if(on('even'))K.even.forEach(i=>{if(v[i]&&v[i]%2)b.add(i)});
+  if(on('odd'))K.odd.forEach(i=>{if(v[i]&&n(i)%2===0)b.add(i)});
+  if(on('even'))K.even.forEach(i=>{if(v[i]&&n(i)%2)b.add(i)});
   if(on('between'))K.between.forEach(ids=>{const e=[ids[0],ids.at(-1)];if(ids.length<3||!full(e))return;const lo=Math.min(...val(e)),hi=Math.max(...val(e));
-    ids.slice(1,-1).forEach(i=>{if(v[i]&&(v[i]<=lo||v[i]>=hi))mark([i,...e])})});
+    ids.slice(1,-1).forEach(i=>{if(v[i]&&(n(i)<=lo||n(i)>=hi))mark([i,...e])})});
   if(on('renban'))K.renban.forEach(ids=>{dup(ids);const f=ids.filter(i=>v[i]);if(f.length&&Math.max(...val(f))-Math.min(...val(f))>=ids.length)mark(f)});
   if(on('whisper'))K.whisper.forEach(ids=>ids.forEach((i,x)=>x&&pair(ids[x-1],i,(a,c)=>Math.abs(a-c)>=(K.wgap||5))));
   if(on('pal'))K.pal.forEach(ids=>ids.forEach((i,x)=>pair(i,ids[ids.length-1-x],(a,c)=>a===c)));
   if(on('seq'))K.seq.forEach(ids=>{const f=ids.map((i,x)=>[x,i]).filter(([,i])=>v[i]);if(f.length<2)return;
-    const [[x0,i0],[x1,i1]]=f,d=(v[i1]-v[i0])/(x1-x0);if(!Number.isInteger(d)||!d||f.some(([x,i])=>v[i]!==v[i0]+d*(x-x0)))mark(f.map(([,i])=>i))});
+    const [[x0,i0],[x1,i1]]=f,d=(n(i1)-n(i0))/(x1-x0);if(!Number.isInteger(d)||!d||f.some(([x,i])=>n(i)!==n(i0)+d*(x-x0)))mark(f.map(([,i])=>i))});
   if(on('rsum'))K.rsum.forEach(ids=>{const seg=[];ids.forEach((i,x)=>{if(!x||p.reg[i]!==p.reg[ids[x-1]])seg.push([]);seg.at(-1).push(i)});
     const done=seg.filter(full);if(new Set(done.map(sum)).size>1)done.forEach(mark)});
   if(on('diag'))K.diag.forEach(dup);
   if(on('extra'))K.extra.forEach(dup);
   const near=(dr,dc,bad)=>{for(let i=0;i<v.length;i++){if(!v[i])continue;const r=i/C|0,c=i%C;
-    for(const[x,y]of[[dr,dc],[dc,-dr],[-dr,-dc],[-dc,dr]]){const r2=r+x,c2=c+y,j=r2*C+c2;if(r2>=0&&c2>=0&&r2<p.R&&c2<C&&v[j]&&bad(v[i],v[j])){b.add(i);b.add(j)}}}};
+    for(const[x,y]of[[dr,dc],[dc,-dr],[-dr,-dc],[-dc,dr]]){const r2=r+x,c2=c+y,j=r2*C+c2;if(r2>=0&&c2>=0&&r2<p.R&&c2<C&&v[j]&&bad(n(i),n(j))){b.add(i);b.add(j)}}}};
   const same=(x,y)=>x===y;
   if(on('king'))near(1,1,same);
   if(on('knight')){near(1,2,same);near(2,1,same)}
@@ -637,6 +641,7 @@ sv.addEventListener('pointermove',e=>{if(!drag)return;const i=cellAt(e);if(i!==n
 addEventListener('pointerup',()=>drag=false);addEventListener('pointercancel',()=>drag=false);
 addEventListener('keydown',e=>{if(e.target.tagName==='TEXTAREA'||e.target.tagName==='INPUT'||!cur||$('pv').hidden)return;
   if(/^[1-9]$/.test(e.key)){apply(+e.key);e.preventDefault()}
+  else if(e.key==='0'){key('0');e.preventDefault()}
   else if(e.key==='Backspace'||e.key==='Delete')key('del');
   else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){key(e.shiftKey?'redo':'undo');e.preventDefault()}
   else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='y'){key('redo');e.preventDefault()}
