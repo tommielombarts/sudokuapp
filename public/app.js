@@ -290,6 +290,15 @@ async function init(){
   route();
 }
 
+// ---- sheets ----
+// Sheets slide back down before they close.
+const shut=d=>{if(!d.open||d.dataset.closing)return;if(reduced())return d.close();d.dataset.closing=1;const o={duration:220,easing:'cubic-bezier(.4,0,1,1)'};
+  try{d.animate([{opacity:1},{opacity:0}],{...o,pseudoElement:'::backdrop'})}catch{}
+  d.animate([{translate:'0 0'},{translate:'0 100%'}],o).onfinish=()=>{delete d.dataset.closing;d.close()}};
+// An iOS action sheet with one red action and Cancel; resolves true when the action is chosen.
+function ask(title,action){const d=$('asheet');$('atitle').textContent=title;$('aok').textContent=action;
+  return new Promise(ok=>{let r=false;$('aok').onclick=()=>{r=true;shut(d)};$('ano').onclick=()=>shut(d);d.onclick=e=>{if(e.target===d)shut(d)};d.onclose=()=>ok(r);d.showModal()})}
+
 // ---- library ----
 const say=t=>document.querySelectorAll('.impmsg').forEach(e=>e.textContent=t);
 function status(x){const s=x.s;if(s?.done)return ['done',`Solved · ${clockText(s.t)}`];
@@ -343,8 +352,9 @@ $('q').oninput=e=>{query=e.target.value.trim();renderLib()};
 $('next').onclick=()=>{const x=shownList().find(x=>!x.s?.done&&!x.m.f.includes('Needs SudokuPad'));if(x){pushed=true;location.hash=x.id}else say('Every puzzle in this list is solved.')};
 $('list').onclick=e=>{const o=e.target.closest('[data-o]')?.dataset.o,d=e.target.closest('[data-d]')?.dataset.d,r=e.target.closest('[data-r]')?.dataset.r;
   if(o&&!editing){pushed=true;location.hash=o}
-  if(r){const x=lib.find(y=>y.id===r);if(x&&confirm(`Clear all progress and the timer for “${x.m.t}”?`)){x.s=null;localStorage.removeItem('sp_s_'+x.id);delete hist[x.id];renderLib()}}
-  if(d){const x=lib.find(y=>y.id===d);if(x&&confirm(`Delete “${x.m.t}” and its progress?`)){lib=lib.filter(y=>y.id!==d);saveIdx();localStorage.removeItem('sp_s_'+d);idb('readwrite',s=>s.delete(d));renderLib()}}};
+  if(r)resetLib(r);if(d)delLib(d)};
+const resetLib=async id=>{const x=lib.find(y=>y.id===id);if(x&&await ask(`All progress and the timer for “${x.m.t}” will be cleared.`,'Reset Puzzle')){x.s=null;localStorage.removeItem('sp_s_'+x.id);delete hist[x.id];renderLib()}};
+const delLib=async id=>{const x=lib.find(y=>y.id===id);if(x&&await ask(`“${x.m.t}” and its progress will be deleted from this device.`,'Delete Puzzle')){lib=lib.filter(y=>y.id!==id);saveIdx();localStorage.removeItem('sp_s_'+id);idb('readwrite',s=>s.delete(id));renderLib()}};
 const impPanel=open=>{const d=$('imppanel');if(open&&!d.open){advUI();d.showModal()}else if(!open&&d.open)d.close();$('impbtn').setAttribute('aria-expanded',open)};
 $('impbtn').onclick=()=>impPanel(true);$('impdone').onclick=()=>impPanel(false);
 $('imppanel').onclick=e=>{if(e.target===e.currentTarget)impPanel(false)};$('imppanel').onclose=()=>$('impbtn').setAttribute('aria-expanded',false);
@@ -450,7 +460,7 @@ function openPuzzle(x){
 }
 function showCard(on){$('card').hidden=!on;$('info').classList.toggle('on',on);$('start').textContent=st.started?'Continue':'Start';$('reset').hidden=!st.started}
 const start=()=>{st.started=true;save();showCard(false)};
-const reset=()=>{if(!confirm('Clear all digits, marks, colours and the timer for this puzzle?'))return;
+const reset=async()=>{if(!await ask('All digits, marks, colours and the timer for this puzzle will be cleared.','Reset Puzzle'))return;
   pushUndo();st=fresh(cur.p.R*cur.p.C);st.started=true;bad.clear();save();setMsg();showClock();draw();showCard(false)};
 function setMsg(t,cls=''){const m=$('msg');
   if(t===undefined){if(st.done){t=`Solved in ${clockText(st.t)}`;cls='done'}else if(cur.p.unsupported.length){t='Not drawn yet: '+cur.p.unsupported.join(', ');cls='warn'}else t=''}

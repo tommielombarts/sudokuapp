@@ -98,6 +98,17 @@ button.link{min-height:0;border-radius:0;background:none;padding:0;color:var(--a
 .sheet textarea{width:100%;min-height:96px;font-size:16px;border:0;border-radius:10px;padding:10px;background:var(--fill);resize:vertical}
 .sheet textarea::placeholder{color:var(--mute)}
 .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.row button{flex:1}
+/* action sheet */
+.asheet{width:calc(100% - 16px);max-width:420px;margin:auto auto calc(8px + env(safe-area-inset-bottom));padding:0;border:0;background:none;overflow:visible;color:inherit}
+.asheet[open]{animation:sheetin 280ms cubic-bezier(.2,.8,.2,1)}
+.asheet::backdrop{background:rgba(0,0,0,.35);animation:fade 280ms ease-out}
+.agrp{background:color-mix(in srgb,var(--card2) 92%,transparent);-webkit-backdrop-filter:blur(30px);backdrop-filter:blur(30px);border-radius:14px;overflow:hidden;margin-bottom:8px;text-align:center}
+.agrp>*+*{border-top:.5px solid var(--line)}
+#atitle{margin:0;padding:14px 16px;font-size:13px;color:var(--mute)}
+.asheet button{display:block;width:100%;min-height:57px;border-radius:0;background:none;font-size:20px;color:var(--acct)}
+.asheet button:active{scale:1;background:var(--fill)}
+#aok{color:var(--bad)}
+#ano{background:var(--card2);border-radius:14px;font-weight:600}
 /* puzzle */
 #pv .nav{position:relative}
 .phead{margin:2px 0 10px;line-height:1.2}
@@ -137,7 +148,7 @@ input[role=switch]:checked{background:#34c759}input[role=switch]:checked::after{
 .pad .sw i{display:block;width:26px;height:26px;margin:auto;border-radius:50%;background:var(--c);border:1px solid rgba(0,0,0,.15)}
 .won{animation:won 900ms ease-out both}
 @keyframes won{0%{opacity:0}35%{opacity:.55}100%{opacity:0}}
-@media (prefers-reduced-motion:reduce){#card,#menu,.sheet,.sheet::backdrop,.won{animation:none!important}}
+@media (prefers-reduced-motion:reduce){#card,#menu,.sheet,.sheet::backdrop,.asheet,.asheet::backdrop,.won{animation:none!important}}
 </style></head><body>
 <section id="lv" class="view">
   <div class="nav"><button id="editbtn" class="tx" aria-pressed="false">Edit</button><span class="ntitle" aria-hidden="true">Sudoku</span><span class="sp"></span><button id="impbtn" class="tx" aria-expanded="false">Import</button></div>
@@ -181,6 +192,7 @@ input[role=switch]:checked{background:#34c759}input[role=switch]:checked::after{
   </div>
 </section>
 <div id="shade"></div>
+<dialog id="asheet" class="asheet" aria-labelledby="atitle"><div class="agrp"><p id="atitle"></p><button id="aok"></button></div><button id="ano">Cancel</button></dialog>
 <script src="lz-string.min.js"></script>
 <script src="app.js"></script>
 </body></html>
