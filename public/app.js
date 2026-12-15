@@ -483,7 +483,11 @@ const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 const EASE='cubic-bezier(.32,.72,0,1)',DUR=350;
 let lvTop=0,noAnim=true;
 const place=x=>{const W=innerWidth;$('pv').style.translate=`${x}px 0`;$('lv').style.translate=`${(x/W-1)*W*.3}px 0`;$('shade').style.opacity=.1*(1-x/W)};
+// A screen change always wins over an edge swipe still in progress: iOS can navigate back on its own during the gesture.
+let swStop=null,dropSwipe=()=>{};
+const clearPlace=()=>{$('pv').style.translate=$('lv').style.translate='';$('shade').style.opacity=0};
 function showView(v){const a=$('lv'),b=$('pv'),toPuz=v==='puz';
+  swStop?.();swStop=null;dropSwipe();clearPlace();
   if(toPuz?a.hidden&&!b.hidden:b.hidden&&!a.hidden)return;
   if(toPuz&&!a.hidden)lvTop=a.scrollTop;
   a.hidden=b.hidden=false;if(toPuz)b.scrollTop=0;else a.scrollTop=lvTop;
@@ -501,14 +505,14 @@ function spring(from,to,v,step,done){let x=from,vel=v*1000,last=performance.now(
 const tracker=()=>{const pts=[];return{add(e,x){pts.push([e.timeStamp,x]);while(pts.length>2&&e.timeStamp-pts[0][0]>100)pts.shift()},v(){const a=pts[0],b=pts.at(-1);return a&&b&&b[0]>a[0]?(b[1]-a[1])/(b[0]-a[0]):0}}};
 // In the home-screen app a swipe from the left edge goes back, following the finger. Safari tabs keep their own edge swipe.
 const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
-{let sw=null;const pv=$('pv');
+{let sw=null;const pv=$('pv');dropSwipe=()=>{sw=null};
   pv.addEventListener('pointerdown',e=>{if(standalone&&e.pointerType!=='mouse'&&e.clientX<=20&&!sw)sw={id:e.pointerId,x:e.clientX,y:e.clientY,on:false,tr:tracker()}});
   pv.addEventListener('pointermove',e=>{if(!sw||e.pointerId!==sw.id)return;const dx=e.clientX-sw.x,dy=e.clientY-sw.y;
     if(!sw.on){if(Math.abs(dy)>10&&Math.abs(dy)>dx){sw=null;return}if(dx<10)return;sw.on=true;pv.setPointerCapture(e.pointerId);menu(false);$('lv').hidden=false;$('lv').scrollTop=lvTop}
     sw.tr.add(e,dx);place(Math.max(0,dx))});
   const end=e=>{if(!sw||e.pointerId!==sw.id)return;const s=sw;sw=null;if(!s.on)return;
     const W=innerWidth,x=Math.max(0,e.clientX-s.x),v=s.tr.v(),go=e.type==='pointerup'&&(x>W*.4||v>.4)&&v>-.2;
-    spring(x,go?W:0,v,place,()=>{if(go){noAnim=true;back()}else{$('lv').hidden=true;$('pv').style.translate=$('lv').style.translate='';$('shade').style.opacity=0}})};
+    const n=routeN;swStop=spring(x,go?W:0,v,place,()=>{swStop=null;if(n!==routeN)return clearPlace();if(go){noAnim=true;back()}else{$('lv').hidden=true;clearPlace()}})};
   pv.addEventListener('pointerup',end);pv.addEventListener('pointercancel',end)}
 let routeN=0;
 async function route(){
