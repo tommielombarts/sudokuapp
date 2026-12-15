@@ -357,7 +357,7 @@ function renderLib(){
     +(keys.length>1?'<div class="fh">Badges</div>'+keys.map(f=>item(`data-f="${esc(f)}"`,filters.has(f),esc(f),all[f],'menuitemcheckbox')).join(''):'');
   const act=sf!=='all'||filters.size>0;$('filt').hidden=$('tools').hidden=lib.length<2;$('filt').classList.toggle('act',act);
   $('fsum').hidden=!act;$('fsumt').textContent=[{todo:'Unsolved',done:'Solved'}[sf],...filters].filter(Boolean).join(' · ');
-  const nx=upNext();$('conth').hidden=$('contl').hidden=!nx||!!query||act;
+  const nx=sf==='done'?null:upNext();$('conth').hidden=$('contl').hidden=!nx||!!query;
   if(nx){$('conth').textContent=nx.id===settings.last?'Continue':'Up Next';$('contl').innerHTML=card(nx,1)}
   const P=sectionsOf(shownList()),one=P.length<2;io.disconnect();
   $('welcome').hidden=lib.length>0&&!job?.adv;advUI();
@@ -372,8 +372,9 @@ function renderLib(){
   $('idx').addEventListener('pointermove',e=>{if(on)jump(e)});
   $('idx').addEventListener('pointerup',()=>on=false);$('idx').addEventListener('pointercancel',()=>on=false)}
 {const lv=$('lv'),nav=lv.querySelector('.nav'),h=$('h1');lv.addEventListener('scroll',()=>nav.classList.toggle('solid',lv.scrollTop>h.offsetTop+h.offsetHeight-nav.offsetHeight),{passive:true})}
-// The puzzle last opened while unsolved, else the first started one, else the first unsolved one this app can play.
-const upNext=()=>{const l=lib.find(x=>x.id===settings.last);if(l&&!l.s?.done)return l;const xs=baseOrder().filter(x=>!x.s?.done&&!x.m.f.includes('Needs SudokuPad'));return xs.find(x=>x.s?.started)||xs[0]};
+// Among puzzles with the chosen badges: the one last opened while unsolved, else the first started one, else the first unsolved one this app can play.
+const badged=x=>[...filters].every(f=>x.m.f.includes(f));
+const upNext=()=>{const l=lib.find(x=>x.id===settings.last);if(l&&!l.s?.done&&badged(l))return l;const xs=baseOrder().filter(x=>!x.s?.done&&badged(x)&&!x.m.f.includes('Needs SudokuPad'));return xs.find(x=>x.s?.started)||xs[0]};
 const baseOrder=()=>lib.slice().sort((a,b)=>(numOf(a)??1e9)-(numOf(b)??1e9)||a.added-b.added);
 const fmenu=on=>{$('fmenu').hidden=!on;$('filt').classList.toggle('on',on);$('filt').setAttribute('aria-expanded',on)};
 $('filt').onclick=()=>fmenu($('fmenu').hidden);
