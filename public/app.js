@@ -58,7 +58,11 @@ function finish(p,rules,feats,need){
   RULEF.forEach(([re,l])=>re.test(rules)&&feats.add(l));
   // Fog is playable when the puzzle carries fog data and a solution to tell correct digits by.
   const fogOk=p.fog&&p.solution;if(p.fog)feats.add('Fog');
-  if(!need)for(const [re,l] of NEED)if(re.test(rules)&&!(fogOk&&l==='fog of war')){need=l;break}
+  // Shading and drawn regions only help reach the digits, so with a solution to check against they are done with colours.
+  const COLOUR={'drawing regions':['Regions','Mark the regions with colours.'],'shading cells':['Shading','Shade cells with colours.']};p.tip='';
+  for(const [re,l] of NEED){if(!re.test(rules)||fogOk&&l==='fog of war')continue;
+    if(COLOUR[l]&&p.solution){feats.add(COLOUR[l][0]);p.tip=p.tip||COLOUR[l][1];continue}
+    if(!need)need=l}
   if(!need&&p.fog&&!p.solution)need='fog of war';
   let r0=1e9,r1=-1,c0=1e9,c1=-1;const hasReg=p.reg.some(g=>g!=null);p.play.forEach((x,i)=>{if(!(hasReg?p.reg[i]!=null:x))return;const r=i/p.C|0,c=i%p.C;r0=Math.min(r0,r);r1=Math.max(r1,r);c0=Math.min(c0,c);c1=Math.max(c1,c)});
   const sz=`${r1-r0+1}×${c1-c0+1}`;
@@ -610,7 +614,7 @@ function openPuzzle(x){
   const num=numOf(x);$('ttl').textContent=(num?num+' · ':'')+x.p.title;$('by').textContent=x.p.author?'by '+x.p.author:'';
   $('ctags').innerHTML=x.m.f.map(t=>`<i${t==='Needs SudokuPad'?' class="need"':''}>${esc(t)}</i>`).join('');
   $('rulestxt').textContent=x.p.rules||'Normal sudoku rules apply.';
-  $('needtxt').hidden=!x.p.need;$('needtxt').textContent=x.p.need?`This puzzle needs ${x.p.need}, which this app can’t do yet. Open it in SudokuPad to play it fully.`:'';
+  $('needtxt').hidden=!x.p.need&&!x.p.tip;$('needtxt').textContent=x.p.need?`This puzzle needs ${x.p.need}, which this app can’t do yet. Open it in SudokuPad to play it fully.`:x.p.tip||'';
   const link=/^https?:/.test(x.src||'')?x.src:'';$('splink').hidden=!link;if(link)$('splink').href=link;
   menu(false);kcShow(false);showWon(false);setMsg();showCard(!st.started);renderModes();showClock();draw();showView('puz');
 }
