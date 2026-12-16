@@ -50,11 +50,16 @@ const RULEF=[[/killer/i,'Killer'],[/thermo/i,'Thermo'],[/\barrows?\b/i,'Arrow'],
   [/anti-?king/i,'Anti-king'],[/anti-?knight/i,'Anti-knight'],[/nonconsecutive|non-consecutive/i,'Nonconsecutive'],[/irregular/i,'Irregular']];
 const NEED=[[/\bfog\b/i,'fog of war'],[/schr(ö|o)dinger/i,'two digits in one cell'],[/chaos construction|divide the grid into/i,'drawing regions'],[/\bdraw\b[^.]{0,60}\b(loops?|paths?|snakes?|lines?|regions?|walls?|fences?)\b/i,'drawing lines'],[/\bshade (some|each|one|a|an|the|every|\d+)\b/i,'shading cells']];
 const NOROWCOL=/(sudoku )?rules (do not|don['’]t) apply|somedoku|suguru|(may|can) repeat in (rows|columns)/i,NOREG=/latin square|chaos construction|divide the grid into/i;
+// The cell and its neighbours, the area a correct digit clears of fog.
+const near=(i,R,C)=>{const r=i/C|0,c=i%C,a=[];for(let y=r-1;y<=r+1;y++)for(let x=c-1;x<=c+1;x++)if(y>=0&&x>=0&&y<R&&x<C)a.push(y*C+x);return a};
 const META=/^\s*(title|author|rules|solution|msgcorrect|msgincorrect|msgpartial)\s*:\s*([\s\S]*)$/i;
 function finish(p,rules,feats,need){
   rules=rules.normalize('NFKC');
   RULEF.forEach(([re,l])=>re.test(rules)&&feats.add(l));
-  if(!need)for(const [re,l] of NEED)if(re.test(rules)){need=l;break}
+  // Fog is playable when the puzzle carries fog data and a solution to tell correct digits by.
+  const fogOk=p.fog&&p.solution;if(p.fog)feats.add('Fog');
+  if(!need)for(const [re,l] of NEED)if(re.test(rules)&&!(fogOk&&l==='fog of war')){need=l;break}
+  if(!need&&p.fog&&!p.solution)need='fog of war';
   let r0=1e9,r1=-1,c0=1e9,c1=-1;const hasReg=p.reg.some(g=>g!=null);p.play.forEach((x,i)=>{if(!(hasReg?p.reg[i]!=null:x))return;const r=i/p.C|0,c=i%p.C;r0=Math.min(r0,r);r1=Math.max(r1,r);c0=Math.min(c0,c);c1=Math.max(c1,c)});
   const sz=`${r1-r0+1}×${c1-c0+1}`;
   const G={};p.reg.forEach((g,i)=>{if(g==null)return;const r=i/p.C|0,c=i%p.C,x=G[g]=G[g]||{n:0,r0:r,r1:r,c0:c,c1:c};x.n++;x.r0=Math.min(x.r0,r);x.r1=Math.max(x.r1,r);x.c0=Math.min(x.c0,c);x.c1=Math.max(x.c1,c)});
@@ -76,7 +81,7 @@ function norm(p){
   const lines=k=>(p[k]||[]).flatMap(o=>(o.lines||[]).map(cells));
   const meta={};const gcages=(p.cage||[]).filter(o=>{const m=META.exec(String(o.value??''));if(m){meta[m[1].toLowerCase()]=m[2];return false}return true});
   const known=['size','title','author','ruleset','grid','solution','killercage','thermometer','arrow','renban','whispers','palindrome','betweenline','difference','ratio','xv','littlekillersum','odd','even','text','line','antiking','antiknight','nonconsecutive','disabledlogic','truecandidatesoptions','_scl',
-    'cage','circle','rectangle','diagonal+','diagonal-','quadruple','sandwichsum','xsum','regionsumline','entropicline','modularline','doublearrow','extraregion','clone','negative','disjointgroups','successMessage'];
+    'cage','circle','rectangle','diagonal+','diagonal-','quadruple','sandwichsum','xsum','regionsumline','entropicline','modularline','doublearrow','extraregion','clone','negative','disjointgroups','successMessage','foglight','fogofwar'];
   const lk=(p.littlekillersum||[]).map(o=>({at:rc(o.cell||''),dir:o.direction||'',v:o.value||'',c:cells(o.cells)})).filter(o=>o.at);
   const outs=[...(p.sandwichsum||[]),...(p.xsum||[])].map(o=>[rc(o.cell||''),o.value||'']).filter(o=>o[0]);
   const texts=(p.text||[]).flatMap(o=>cells(o.cells).map(c=>[c,o.value||'',o.size||.5,o.fontC||'#000']));
@@ -109,13 +114,16 @@ function norm(p){
     groups:[...(NOROWCOL.test(rulesN)?[]:[...rows,...cols]),...(NOREG.test(rulesN)?[]:Object.values(R).filter(g=>g.length===n)),...chk.killer.map(o=>o.c)],
     unsupported:Object.keys(p).filter(k=>!known.includes(k)&&p[k]&&(!Array.isArray(p[k])||p[k].length))};
   fpuzLayers(q,p,{cells,lk,outs,texts,gcages});
+  // f-puzzles fog: foglight cells start lit, fogofwar cells are light sources that light their neighbours too.
+  if(p.foglight||p.fogofwar)q.fog={init:[...new Set([...ids(p.foglight),...ids(p.fogofwar).flatMap(i=>near(i,n,n))])],trig:null};
   q.zero=!!S.zero;q.opt=S.opt;return finish(q,rules,feats,S.letters?'letters':'');
 }
 function normScl(j,src=''){
   const R=j.cells?.length||9,C=Math.max(1,...(j.cells||[]).map(r=>r?.length||0)),N=R*C,cs=+j.cellSize||64;
   const ok=a=>Array.isArray(a)&&a.length===2&&Number.isFinite(+a[0])&&Number.isFinite(+a[1]),inG=([r,c])=>r>=0&&c>=0&&r<R&&c<C,id=([r,c])=>r*C+c;
-  const meta={...(j.metadata||{})},cages=[];
-  (j.cages||[]).forEach(cg=>{if(!(cg.cells||[]).some(ok)){const m=META.exec(String(cg.value??''));if(m&&meta[m[1].toLowerCase()]===undefined)meta[m[1].toLowerCase()]=m[2];return}cages.push({...cg,ids:cg.cells.filter(ok).filter(inG).map(id)})});
+  const meta={...(j.metadata||{})},cages=[],fogC=[];let fogCage=false;
+  (j.cages||[]).forEach(cg=>{if(/^foglight$/i.test(String(cg.value??'').trim())){fogCage=true;fogC.push(...(cg.cells||[]).filter(ok).filter(inG).map(id));return}
+    if(!(cg.cells||[]).some(ok)){const m=META.exec(String(cg.value??''));if(m&&meta[m[1].toLowerCase()]===undefined)meta[m[1].toLowerCase()]=m[2];return}cages.push({...cg,ids:cg.cells.filter(ok).filter(inG).map(id)})});
   const given=Array(N).fill(0),texts=[];
   (j.cells||[]).forEach((row,r)=>(row||[]).forEach((x,c)=>{const v=x?.value;if(v==null||v==='')return;/^[1-9]$/.test(String(v))?given[r*C+c]=+v:texts.push([r,c,v])}));
   const regs=(j.regions||[]).map(g=>(g||[]).filter(ok).filter(inG).map(id)).filter(g=>g.length);
@@ -134,8 +142,13 @@ function normScl(j,src=''){
   const chk={killer:vis.filter(c=>/^\d+$/.test(String(c.value??''))).map(c=>({c:c.ids,v:+c.value})),king:!!meta.antiking,knight:!!meta.antiknight};
   const q={fmt:'scl',R,C,given,reg,play,groups,chk,sums:chk.killer,title:meta.title||'Untitled',author:meta.author||'',solution:S.sol,cages:[],unsupported:[],nogrid:/setting-nogrid=(1|true)/.test(src)};
   sclLayers(q,j,cs,vis,texts);
-  const fog=(j.triggereffect||[]).length||(j.foglight||[]).length;
-  q.zero=!!S.zero;q.opt=S.opt;return finish(q,String(meta.rules||''),new Set(),fog?'fog of war':'');
+  // Fog: foglight cells (a list or cages) start lit. With trigger effects, correct digits light only what the triggers
+  // name, each once all its trigger cells are correct; without them a correct digit lights its own neighbourhood.
+  const rcs=s=>[...String(s||'').matchAll(/r(-?\d+)c(-?\d+)/gi)].map(m=>[m[1]-1,m[2]-1]).filter(inG).map(id);
+  const te=(j.triggereffect||[]).filter(o=>o.trigger?.type==='cellvalue'&&o.effect?.type==='foglight');
+  if(Array.isArray(j.foglight)||fogCage||te.length){const trig=te.length?te.map(o=>({t:rcs(o.trigger.cell),e:rcs(o.effect.cells)})).filter(o=>o.t.length):null;
+    q.fog={init:[...new Set([...(j.foglight||[]).filter(ok).filter(inG).map(id),...fogC])],trig}}
+  q.zero=!!S.zero;q.opt=S.opt;return finish(q,String(meta.rules||''),new Set(),'');
 }
 // Fit the rules to the puzzle's own solution: a no-repeat group that repeats in the solution is not one, and a variant
 // check type that flags the solution reads this puzzle's rules differently, so it is switched off for the puzzle.
@@ -256,19 +269,32 @@ function gridSvg(p){
     if(!c)add(-1,i,`M0 ${r}V${r+1}`);if(!r)add(-1,i,`M${c} 0H${c+1}`)}
   return p._g=(faint?`<path d="${faint}" stroke="currentColor" stroke-width=".015" opacity=".5"/>`:'')+(thin?`<path d="${thin}" stroke="currentColor" stroke-width=".015"/>`:'')+(thick?`<path d="${thick}" stroke="currentColor" stroke-width=".06" stroke-linecap="square"/>`:'')+(edge?`<path d="${edge}" stroke="currentColor" stroke-width=".08" stroke-linecap="square"/>`:'');
 }
+// Lit cells of a fog puzzle: its starting light, what earlier digits lit (fog stays cleared after an erase) and the light of
+// every placed digit that matches the solution. Givens light nothing.
+function litOf(p,s){const f=p.fog,L=new Set([...f.init,...(s?.lit||[])]),sol=p.solution,add=j=>L.add(j);if(!s||!sol)return L;
+  const ok=i=>s.v[i]&&!p.given[i]&&s.v[i]===sol[i];
+  if(f.trig)f.trig.forEach(o=>{if(o.t.every(ok))o.e.forEach(add)});else s.v.forEach((x,i)=>{if(ok(i))near(i,p.R,p.C).forEach(add)});return L}
+const fogOf=(p,s)=>{if(!p.fog)return null;const L=litOf(p,s),F=new Set();for(let i=0;i<p.R*p.C;i++)if(!L.has(i))F.add(i);return F.size?F:null};
+let fogN=0;
 function svg(p,s,o={}){
   const {R,C,given,labels}=p,N=R*C;let h='';
-  const S=o.sel||new Set(),B=o.bad||new Set();
+  const S=o.sel||new Set(),B=o.bad||new Set(),F=fogOf(p,s);
+  // Fog: grey under everything the player adds, and a mask that hides clues and givens in fogged cells.
+  let mk='',mo='',mc='';
+  if(F){const id='fog'+ ++fogN,[x,y,w,hh]=p.vb,d=[...F].map(i=>`M${num(i%C-.005)} ${num((i/C|0)-.005)}h1.01v1.01h-1.01z`).join('');
+    h+=`<defs><mask id="${id}" maskUnits="userSpaceOnUse" x="${x}" y="${y}" width="${w}" height="${hh}"><rect x="${x}" y="${y}" width="${w}" height="${hh}" fill="#fff"/><path d="${d}" fill="#000"/></mask></defs><path d="${d}" style="fill:var(--fog)"/>`;
+    mo=`<g mask="url(#${id})">`;mc='</g>'}
   for(let i=0;i<N;i++){const r=i/C|0,c=i%C;
     if(s){const k=colsOf(s.co[i]);if(k)h+=slices(c,r,[...k])}
     if(B.has(i))h+=`<rect x="${c}" y="${r}" width="1" height="1" fill="#ff4d4d" opacity=".35"/>`;
     if(S.has(i))h+=`<rect x="${c}" y="${r}" width="1" height="1" style="fill:var(--selc)"/>`}
-  h+=p.u+gridSvg(p)+p.o;
+  let gv='';for(let i=0;i<N;i++)if(given[i]&&(!s||s.v[i]))gv+=`<text x="${i%C+.5}" y="${(i/C|0)+.72}" font-size=".62" text-anchor="middle" fill="currentColor" font-weight="600">${given[i]%10}</text>`;
+  h+=(p.u&&mo+p.u+mc)+gridSvg(p)+mo+p.o+gv+mc;
   if(S.size){let e='';const w=.035;S.forEach(i=>{const r=i/C|0,c=i%C,has=(a,b)=>a>=0&&b>=0&&a<R&&b<C&&S.has(a*C+b);
     if(!has(r-1,c))e+=`M${c} ${r+w}H${c+1}`;if(!has(r+1,c))e+=`M${c} ${r+1-w}H${c+1}`;if(!has(r,c-1))e+=`M${c+w} ${r}V${r+1}`;if(!has(r,c+1))e+=`M${c+1-w} ${r}V${r+1}`});
     h+=`<path d="${e}" fill="none" style="stroke:var(--sell)" stroke-width=".07"/>`}
   for(let i=0;i<N;i++){const r=i/C|0,c=i%C,v=s?s.v[i]:given[i];
-    if(v)h+=`<text x="${c+.5}" y="${r+.72}" font-size=".62" text-anchor="middle" ${given[i]?'fill="currentColor" font-weight="600"':`class="ud" style="fill:${B.has(i)?'var(--bad)':'var(--user)'}"`}>${v%10}</text>`;
+    if(v){if(!given[i])h+=`<text x="${c+.5}" y="${r+.72}" font-size=".62" text-anchor="middle" class="ud" style="fill:${B.has(i)?'var(--bad)':'var(--user)'}">${v%10}</text>`}
     else if(s&&!o.thumb){const pos=labels.has(i)?POSL:POS;
       [...s.cr[i]].forEach((d,k)=>h+=`<text x="${c+pos[k][0]}" y="${r+pos[k][1]-.04}" font-size=".22" text-anchor="middle" class="um" style="fill:var(--user)">${d}</text>`);
       if(s.ce[i])h+=`<text x="${c+.5}" y="${r+.57}" font-size="${s.ce[i].length>4?.17:.24}" text-anchor="middle" class="um" style="fill:var(--user)">${s.ce[i]}</text>`}}
@@ -309,7 +335,7 @@ function kcRender(){if(!kcOpen)return;const sum=+$('ksum').value,n=+$('kn').valu
 function kcToggle(c){const k=kcKey(),kx=st.kx=st.kx||{},x=kx[k]=kx[k]||[];
   x.includes(c)?x.splice(x.indexOf(c),1):x.push(c);if(!x.length)delete kx[k];save();kcRender()}
 function kcAuto(){if(!kcOpen||!sel.size)return;
-  const cg=(cur.p.sums||[]).find(o=>[...sel].every(i=>o.c.includes(i)));if(!cg||cg===kcCage)return;kcCage=cg;
+  const cg=(cur.p.sums||[]).find(o=>[...sel].every(i=>o.c.includes(i)));if(!cg||cg===kcCage||fogOf(cur.p,st)?.has(Math.min(...cg.c)))return;kcCage=cg;
   $('ksum').value=cg.v;$('kn').value=cg.c.length;kcRender()}
 ['ksum','kn'].forEach(k=>$(k).addEventListener('input',e=>{e.target.value=e.target.value.replace(/\D/g,'');kcCage=null;kcRender()}));
 // Sum and Cells are also drag selectors: dragging up or down steps the value (one step per 10px), a tap without moving types.
@@ -580,7 +606,7 @@ const back=()=>{if(pushed){pushed=false;history.back()}else location.replace('#'
 
 function openPuzzle(x){
   const N=x.p.R*x.p.C;cur=x;if(settings.last!==x.id){settings.last=x.id;store.set('sp_settings',settings)}st=x.s||fresh(N);if(!st.cr||st.v.length!==N)st=fresh(N);
-  hist[x.id]=hist[x.id]||{u:[],r:[]};sel=new Set();wonFlash=false;live();
+  hist[x.id]=hist[x.id]||{u:[],r:[]};sel=new Set();wonFlash=false;lift();live();
   const num=numOf(x);$('ttl').textContent=(num?num+' · ':'')+x.p.title;$('by').textContent=x.p.author?'by '+x.p.author:'';
   $('ctags').innerHTML=x.m.f.map(t=>`<i${t==='Needs SudokuPad'?' class="need"':''}>${esc(t)}</i>`).join('');
   $('rulestxt').textContent=x.p.rules||'Normal sudoku rules apply.';
@@ -638,13 +664,15 @@ addEventListener('click',e=>{if(swallow){swallow=false;e.stopPropagation();e.pre
   pv.addEventListener('click',e=>{const b=e.target.closest('button');if(b&&e.detail===0)press(b)})}
 const H=()=>hist[cur.id];
 function pushUndo(){H().u.push(JSON.stringify(st));H().r=[];if(H().u.length>500)H().u.shift()}
-function restore(from,to){if(!from.length)return;to.push(JSON.stringify(st));const t=st.t,started=st.started,kx=st.kx;st=JSON.parse(from.pop());st.t=t;st.started=started;st.kx=kx;live();save();setMsg();draw()}
+function restore(from,to){if(!from.length)return;to.push(JSON.stringify(st));const t=st.t,started=st.started,kx=st.kx,lit=st.lit;st=JSON.parse(from.pop());st.t=t;st.started=started;st.kx=kx;st.lit=lit;lift();live();save();setMsg();draw()}
 const wrongCells=()=>{const s=cur.p.solution;return s?st.v.map((x,i)=>x&&s[i]&&x!==s[i]?i:-1).filter(i=>i>=0):[]};
 const live=()=>{bad=settings.live?conflicts():new Set();if(settings.wrong)wrongCells().forEach(i=>bad.add(i))};
 // Cells that can't share a digit with cell i: its rows, columns, regions, no-repeat cages and extra regions.
 function peers(i){const p=cur.p;if(!p._peers){p._peers=[];const add=g=>g.forEach(a=>g.forEach(b=>{if(a!==b)(p._peers[a]=p._peers[a]||new Set()).add(b)}));
   p.groups.forEach(add);(p.chk.diag||[]).forEach(add);(p.chk.extra||[]).forEach(add)}return p._peers[i]||new Set()}
-function edit(fn){if(!st.started){st.started=true;showCard(false)}pushUndo();fn();live();if(st.done&&!complete())st.done=false;save();autoSolve();setMsg();draw()}
+// Fog cleared by play is kept with the progress, so it stays cleared after an erase or undo.
+const lift=()=>{if(cur.p.fog)st.lit=[...litOf(cur.p,st)]};
+function edit(fn){if(!st.started){st.started=true;showCard(false)}pushUndo();fn();lift();live();if(st.done&&!complete())st.done=false;save();autoSolve();setMsg();draw()}
 // The last digit placement that cleared pencil marks, so an erase straight after it can offer undo instead.
 let placed=null;
 const selKey=()=>[...sel].filter(i=>!cur.p.given[i]).sort((a,b)=>a-b).join();
