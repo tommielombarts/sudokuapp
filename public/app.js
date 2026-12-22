@@ -778,9 +778,11 @@ const sv=$('board');let drag=false,adding=true,lastTap={i:-1,t:0};
 const cellAt=e=>{const b=sv.getBoundingClientRect(),{R,C,vb:[vx,vy,vw,vh],play}=cur.p,x=Math.floor(vx+(e.clientX-b.left)/b.width*vw),y=Math.floor(vy+(e.clientY-b.top)/b.height*vh);
   return x>=0&&y>=0&&x<C&&y<R&&play[y*C+x]?y*C+x:null};
 sv.addEventListener('pointerdown',e=>{if(!cur)return;const i=cellAt(e);if(i===null)return;drag=true;
-  // A double tap on a digit selects every cell holding that digit.
-  const dbl=lastTap.i===i&&e.timeStamp-lastTap.t<350,d=st.v[i]%10;lastTap={i,t:e.timeStamp};
-  if(dbl&&st.v[i]&&!(e.ctrlKey||e.metaKey||e.shiftKey)){sel.clear();st.v.forEach((x,j)=>{if(x&&x%10===d)sel.add(j)});drag=false;lastTap.i=-1;draw();return}
+  // A double tap on a digit selects every cell holding that digit; on an empty cell with one colour, every cell with that colour.
+  const dbl=lastTap.i===i&&e.timeStamp-lastTap.t<350,d=st.v[i]%10,c=colsOf(st.co[i]).replace(/x/g,'');lastTap={i,t:e.timeStamp};
+  if(dbl&&(st.v[i]||c.length===1)&&!(e.ctrlKey||e.metaKey||e.shiftKey)){sel.clear();
+    if(st.v[i])st.v.forEach((x,j)=>{if(x&&x%10===d)sel.add(j)});else st.co.forEach((x,j)=>{if(colsOf(x).includes(c))sel.add(j)});
+    drag=false;lastTap.i=-1;draw();return}
   if(!(e.ctrlKey||e.metaKey||e.shiftKey)){if(sel.size===1&&sel.has(i)){sel.clear();drag=false;draw();return}sel.clear()}
   adding=!sel.has(i)||!(e.ctrlKey||e.metaKey);adding?sel.add(i):sel.delete(i);draw()});
 sv.addEventListener('pointermove',e=>{if(!drag)return;const i=cellAt(e);if(i!==null&&sel.has(i)!==adding){adding?sel.add(i):sel.delete(i);draw()}});
