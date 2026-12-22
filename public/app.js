@@ -324,7 +324,7 @@ function fadeKeys(){
 // ---- killer calculator ----
 // A card over the keypad lists every set of different digits with the given sum and size. A tap fades a set; fades are
 // kept per sum and size with the puzzle's progress. Selecting cells inside one numbered cage fills in its sum and size.
-let kcOpen=false,kcCage=null;
+let kcOpen=false,kcCage=null,kcWhole=false;
 const kcDigits=()=>{const p=cur.p,s=p.solution;if(s&&s.some(Boolean))return [...new Set(s.filter(Boolean).map(x=>x%10))].sort((a,b)=>a-b);
   const m=Math.min(9,Math.max(p.R,p.C));return [...(p.zero?[0]:[]),...Array.from({length:m},(_,i)=>i+1)]};
 function kcCombos(sum,n,D,rp){const out=[],pick=(k,left,acc)=>{if(acc.length===n){if(!left)out.push(acc.join(''));return}
@@ -342,8 +342,10 @@ function kcRender(){if(!kcOpen)return;const sum=+$('ksum').value,n=+$('kn').valu
 function kcToggle(c){const k=kcKey(),kx=st.kx=st.kx||{},x=kx[k]=kx[k]||[];
   x.includes(c)?x.splice(x.indexOf(c),1):x.push(c);if(!x.length)delete kx[k];save();kcRender()}
 function kcAuto(){if(!kcOpen||!sel.size)return;
-  const cg=(cur.p.sums||[]).find(o=>[...sel].every(i=>o.c.includes(i)));if(!cg||cg===kcCage||fogOf(cur.p,st)?.has(Math.min(...cg.c)))return;kcCage=cg;
-  $('ksum').value=cg.v;$('kn').value=cg.c.length;kcRender()}
+  // In fog only lit cells pick a cage; its sum shows once that cell is lit, its number of cells once the whole cage is.
+  const F=fogOf(cur.p,st),cg=(cur.p.sums||[]).find(o=>[...sel].every(i=>o.c.includes(i)&&!F?.has(i)));if(!cg||F?.has(Math.min(...cg.c)))return;
+  const whole=!cg.c.some(i=>F?.has(i));if(cg===kcCage&&(kcWhole||!whole))return;
+  kcCage=cg;kcWhole=whole;$('ksum').value=cg.v;$('kn').value=whole?cg.c.length:'';kcRender()}
 ['ksum','kn'].forEach(k=>$(k).addEventListener('input',e=>{e.target.value=e.target.value.replace(/\D/g,'');kcCage=null;kcRender()}));
 // Sum and Cells are also drag selectors: dragging up or down steps the value (one step per 10px), a tap without moving types.
 ['ksum','kn'].forEach(k=>{const el=$(k);let g=null,tap=false;
