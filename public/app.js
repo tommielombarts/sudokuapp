@@ -344,7 +344,7 @@ function kcAuto(){if(!kcOpen||!sel.size)return;
 ['ksum','kn'].forEach(k=>$(k).addEventListener('input',e=>{e.target.value=e.target.value.replace(/\D/g,'');kcCage=null;kcRender()}));
 // Sum and Cells are also drag selectors: dragging up or down steps the value (one step per 10px), a tap without moving types.
 ['ksum','kn'].forEach(k=>{const el=$(k);let g=null,tap=false;
-  const max=()=>{const D=kcDigits();return k==='kn'?D.length:D.reduce((a,b)=>a+b,0)};
+  const max=()=>{const D=kcDigits(),m=Math.max(cur.p.R,cur.p.C);if(kcRep())return k==='kn'?m:D[D.length-1]*m;return k==='kn'?D.length:D.reduce((a,b)=>a+b,0)};
   el.addEventListener('touchstart',e=>{if(document.activeElement!==el)e.preventDefault()},{passive:false});
   el.addEventListener('pointerdown',e=>{if(document.activeElement===el)return;e.preventDefault();tap=false;g={id:e.pointerId,y:e.clientY,v:+el.value||0,moved:false};el.setPointerCapture(e.pointerId)});
   el.addEventListener('pointermove',e=>{if(!g||e.pointerId!==g.id)return;const d=Math.trunc((g.y-e.clientY)/10);if(!d&&!g.moved)return;
