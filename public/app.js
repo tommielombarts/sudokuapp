@@ -217,10 +217,10 @@ function fpuzLayers(q,p,{cells,lk,outs,texts,gcages}){
       u+=`<polyline points="${l.map(ctr).join(' ')}" fill="none" stroke="#8a96a3" stroke-width=".05"/><polyline points="${num(x-k*Math.cos(ang-.6))},${num(y-k*Math.sin(ang-.6))} ${x},${y} ${num(x-k*Math.cos(ang+.6))},${num(y-k*Math.sin(ang+.6))}" fill="none" stroke="#8a96a3" stroke-width=".05"/>`})});
   q.cages.forEach(cg=>u+=cageSvg(cg.c,n,n,cg.v,'#000','#000',labels));
   gcages.forEach(cg=>u+=cageSvg(cells(cg.cells),n,n,cg.value??'',cg.outlineC,cg.fontC,labels));
-  const shape=(x,round)=>cells(x.cells).forEach(([r,c])=>{const w=+x.width||.6,h=+x.height||.6,cx=c+.5,cy=r+.5,tr=x.angle?` transform="rotate(${+x.angle} ${cx} ${cy})"`:'';
+  const shape=(x,round)=>{const cs=cells(x.cells);if(!cs.length)return;const r=cs.reduce((a,b)=>a+b[0],0)/cs.length,c=cs.reduce((a,b)=>a+b[1],0)/cs.length,w=+x.width||.6,h=+x.height||.6,cx=c+.5,cy=r+.5,tr=x.angle?` transform="rotate(${+x.angle} ${cx} ${cy})"`:'';
     o+=round?`<ellipse cx="${cx}" cy="${cy}" rx="${w/2}" ry="${h/2}" style="fill:${col(x.baseC||'none')};stroke:${col(x.outlineC||'#000')}" stroke-width=".03"/>`
       :`<rect x="${cx-w/2}" y="${cy-h/2}" width="${w}" height="${h}"${tr} style="fill:${col(x.baseC||'none')};stroke:${col(x.outlineC||'#000')}" stroke-width=".03"/>`;
-    if(x.value)o+=`<text x="${cx}" y="${cy}" font-size="${Math.min(.4,h*.6)}" text-anchor="middle" dy=".35em" style="fill:${col(x.fontC||'#000')}">${esc(x.value)}</text>`});
+    if(x.value)o+=`<text x="${cx}" y="${cy}" font-size="${Math.min(.4,h*.6)}" text-anchor="middle" dy=".35em" style="fill:${col(x.fontC||'#000')}">${esc(x.value)}</text>`};
   (p.circle||[]).forEach(x=>shape(x,1));(p.rectangle||[]).forEach(x=>shape(x,0));
   (p.difference||[]).forEach(x=>{const cs=cells(x.cells);if(cs.length===2)o+=`<circle cx="${(cs[0][1]+cs[1][1])/2+.5}" cy="${(cs[0][0]+cs[1][0])/2+.5}" r=".13" style="fill:var(--bg)" stroke="currentColor" stroke-width=".03"/>`});
   (p.ratio||[]).forEach(x=>{const cs=cells(x.cells);if(cs.length===2)o+=`<circle cx="${(cs[0][1]+cs[1][1])/2+.5}" cy="${(cs[0][0]+cs[1][0])/2+.5}" r=".13" fill="currentColor" stroke="currentColor" stroke-width=".03"/>`});
