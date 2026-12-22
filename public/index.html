@@ -102,7 +102,7 @@ button.link{min-height:0;border-radius:0;background:none;padding:0;color:var(--a
 .open .trail.done{display:flex;align-items:center;gap:5px;color:var(--ok);font-weight:600}.open svg.tick{width:20px;height:20px;background:none;border-radius:0;color:var(--ok)}
 .open .chev{width:8px;height:14px;background:none;border-radius:0;color:var(--mute);opacity:.6}
 .empty{color:var(--mute);text-align:center;padding:24px 0}
-.list+.ghead{margin-top:22px}.sec{scroll-margin-top:calc(52px + env(safe-area-inset-top))}
+.list+.ghead{margin-top:22px}.gfoot{margin:6px 16px 0;font-size:13px;line-height:1.35;color:var(--mute)}.gfoot code{font:inherit}.sec{scroll-margin-top:calc(52px + env(safe-area-inset-top))}
 /* A strip of section starts on the right edge; touch or slide along it to jump */
 #idx{position:fixed;right:0;top:50%;translate:0 -50%;z-index:3;display:flex;flex-direction:column;padding:4px 2px;touch-action:none;-webkit-user-select:none;user-select:none}
 #idx b{display:block;min-width:26px;text-align:center;font-size:11px;font-weight:600;line-height:17px;color:var(--acct);font-variant-numeric:tabular-nums}
@@ -205,6 +205,7 @@ input[role=switch]:checked{background:#34c759}input[role=switch]:checked::after{
     <div class="group adv"></div>
     <h3 class="ghead">Your own links</h3>
     <div class="group"><textarea id="links" placeholder="Paste SudokuPad or f-puzzles links, one per line"></textarea><div class="row"><button id="imp" class="on">Add links</button></div></div>
+    <p class="gfoot">Works: SudokuPad links (sudokupad.app), f-puzzles links with <code>?load=</code>, and 81 digits with 0 or . for empty cells. Links with the puzzle in them work offline at once; short SudokuPad links such as sudokupad.app/abc123 need a connection to add. Shortened links from tinyurl.com, bit.ly and similar can’t be added.</p>
   </div></dialog>
   <dialog id="setpanel" class="sheet" aria-labelledby="seth" tabindex="-1" autofocus><div class="in">
     <div class="drag"><div class="grab"></div>

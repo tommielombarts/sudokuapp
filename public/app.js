@@ -37,7 +37,9 @@ async function decode(link){
     const t=(await r.text()).trim();
     if(/^(fpuz|scl)/.test(t))return t;
     throw Error(`Unknown data format for ${m[1]}`)}
-  throw Error('Unrecognised link');
+  const host=/^https?:\/\/([^/\s]+)/.exec(link)?.[1];
+  if(/(^|\.)(tinyurl\.com|bit\.ly|t\.co|tiny\.cc|is\.gd|shorturl\.at|rb\.gy)$/i.test(host||''))throw Error(`shortened ${host} links can’t be added`);
+  throw Error(host?`${host} is not a SudokuPad or f-puzzles link`:'not a link or 81-digit grid');
 }
 const rawOf=d=>d.startsWith('fpuz')?fpuz(d.slice(4)):d.startsWith('scl')?scl(d.slice(3)):JSON.parse(d.slice(4));
 
