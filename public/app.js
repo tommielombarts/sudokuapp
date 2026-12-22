@@ -480,15 +480,15 @@ function trail(x){if(x.s?.done)return `<span class="trail done" aria-label="Solv
 const card=(x,plain)=>{const num=numOf(x),th=x.th?.sig===sig(x)?x.th:null,f=x.m.f.filter(f=>!/×/.test(f)).sort((a,b)=>(b==='Needs SudokuPad')-(a==='Needs SudokuPad'));
   // The setter in grey text, the tags as small capsules after it.
   const sub=(x.m.a?`<span class="au">${esc(x.m.a)}</span>`:'')+f.map(t=>`<i${t==='Needs SudokuPad'?' class="need"':''}>${esc(t)}</i>`).join('');
-  const acts=plain?'':`<span class="acts">${x.s?`<button class="rb" data-r="${x.id}">Reset</button>`:''}<button class="db" data-d="${x.id}">Delete</button></span>`;
-  return `<li><div class="rowc">${editing&&!plain?`<button class="minus" data-x aria-label="Reset or delete ${esc(x.m.t)}"></button>`:''}<button class="open" data-o="${x.id}"><svg viewBox="${th?th.vb:'0 0 1 1'}" data-t="${th?'':x.id}" aria-hidden="true">${th?th.h:''}</svg><span><b>${num?num+' · ':''}${esc(x.m.t)}</b>${sub?`<span class="sub">${sub}</span>`:''}</span>${trail(x)}${editing&&!plain?'':CHEV}</button></div>${acts}</li>`};
+  const acts=plain?'':`<span class="acts"><button class="sb" data-sh="${x.id}">Share</button>${x.s?`<button class="rb" data-r="${x.id}">Reset</button>`:''}<button class="db" data-d="${x.id}">Delete</button></span>`;
+  return `<li><div class="rowc">${editing&&!plain?`<button class="minus" data-x aria-label="Share, reset or delete ${esc(x.m.t)}"></button>`:''}<button class="open" data-o="${x.id}"><svg viewBox="${th?th.vb:'0 0 1 1'}" data-t="${th?'':x.id}" aria-hidden="true">${th?th.h:''}</svg><span><b>${num?num+' · ':''}${esc(x.m.t)}</b>${sub?`<span class="sub">${sub}</span>`:''}</span>${trail(x)}${editing&&!plain?'':CHEV}</button></div>${acts}</li>`};
 $('q').oninput=e=>{query=e.target.value.trim();renderLib()};
-$('list').onclick=e=>{const o=e.target.closest('[data-o]')?.dataset.o,d=e.target.closest('[data-d]')?.dataset.d,r=e.target.closest('[data-r]')?.dataset.r;
+$('list').onclick=e=>{const o=e.target.closest('[data-o]')?.dataset.o,d=e.target.closest('[data-d]')?.dataset.d,r=e.target.closest('[data-r]')?.dataset.r,sh=e.target.closest('[data-sh]')?.dataset.sh;
   if(eat){eat=false;return}
   if(e.target.closest('[data-x]')){const c=e.target.closest('.rowc');return slideRow(c,-c.nextElementSibling.offsetWidth)}
   if(o&&!editing){pushed=true;location.hash=o}
-  if(r)resetLib(r);if(d)delLib(d)};
-// Rows slide left to show Reset and Delete, by a swipe or by the red button in Edit mode. A tap anywhere else slides an open row back.
+  if(r)resetLib(r);if(d)delLib(d);if(sh)shareLib(sh)};
+// Rows slide left to show Share, Reset and Delete, by a swipe or by the red button in Edit mode. A tap anywhere else slides an open row back.
 let openRow=null,eat=false;
 function slideRow(c,to,v=0){c._stop?.();c._stop=spring(parseFloat(c.style.translate)||0,to,v,x=>c.style.translate=Math.abs(x)<.5?'':`${x}px 0`);openRow=to?c:openRow===c?null:openRow}
 addEventListener('pointerdown',e=>{eat=false;if(openRow&&!e.target.closest('.acts')){if(!openRow.contains(e.target))slideRow(openRow,0);eat=true}},true);
@@ -502,6 +502,11 @@ addEventListener('pointerdown',e=>{eat=false;if(openRow&&!e.target.closest('.act
     eat=true;const x=parseFloat(s.c.style.translate)||0,v=s.tr.v();slideRow(s.c,v<-.3||v<.3&&x<-s.w/2?-s.w:0,v)};
   L.addEventListener('pointerup',end);L.addEventListener('pointercancel',end)}
 const resetLib=async id=>{const x=lib.find(y=>y.id===id);if(x&&await ask(`All progress and the timer for “${x.m.t}” will be cleared.`,'Reset Puzzle')){x.s=null;localStorage.removeItem('sp_s_'+x.id);delete hist[x.id];renderLib()}else if(openRow)slideRow(openRow,0)};
+// Share sends the link the puzzle came from; a pasted grid gets a SudokuPad link that carries its digits.
+const shareLib=async id=>{const x=lib.find(y=>y.id===id);if(!x)return;if(openRow)slideRow(openRow,0);
+  let url=x.src;if(!/^https?:/.test(url)){try{url='https://sudokupad.app/fpuzzles'+LZString.compressToBase64((await decode(url)).slice(4))}catch{return say('This puzzle has no link to share.')}}
+  if(navigator.share){try{await navigator.share({title:x.m.t,url});return}catch(e){if(e.name==='AbortError')return}}
+  try{await navigator.clipboard.writeText(url);say('Link copied.')}catch{say(url)}};
 const delLib=async id=>{const x=lib.find(y=>y.id===id);if(x&&(!filled(x)&&!x.s?.t||await ask(`“${x.m.t}” and its progress will be deleted from this device.`,'Delete Puzzle'))){lib=lib.filter(y=>y.id!==id);saveIdx();localStorage.removeItem('sp_s_'+id);idb('readwrite',s=>s.delete(id));renderLib()}else if(openRow)slideRow(openRow,0)};
 const impPanel=open=>{const d=$('imppanel');if(open&&!d.open){advUI();d.showModal();d.focus()}else if(!open)shut(d);$('impbtn').setAttribute('aria-expanded',open)};
 $('impbtn').onclick=()=>impPanel(true);$('impdone').onclick=()=>impPanel(false);
