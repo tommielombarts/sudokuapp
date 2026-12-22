@@ -201,6 +201,9 @@ function fpuzLayers(q,p,{cells,lk,outs,texts,gcages}){
   const n=q.n,ctr=([r,c])=>`${c+.5},${r+.5}`,labels=new Set();let u='',o='';
   const L=k=>(p[k]||[]).flatMap(x=>(x.lines||[]).map(cells));
   const poly=(l,colr,w,op=.8)=>`<polyline points="${l.map(ctr).join(' ')}" fill="none" stroke="${esc(colr)}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" opacity="${op}"/>`;
+  // Cell colours (cArray, older puzzles c): several colours split the cell into vertical strips.
+  (p.grid||[]).forEach((row,r)=>(row||[]).forEach((x,c)=>{const a=(x?.cArray||(x?.c?[x.c]:[])).filter(Boolean);
+    a.forEach((k,i)=>u+=`<rect x="${c+i/a.length}" y="${r}" width="${1/a.length}" height="1" style="fill:${col(k)}"/>`)}));
   cells((p.odd||[]).map(x=>x.cell)).forEach(([r,c])=>u+=`<circle cx="${c+.5}" cy="${r+.5}" r=".38" fill="#9aa5b1" opacity=".45"/>`);
   cells((p.even||[]).map(x=>x.cell)).forEach(([r,c])=>u+=`<rect x="${c+.14}" y="${r+.14}" width=".72" height=".72" fill="#9aa5b1" opacity=".45"/>`);
   (p.extraregion||[]).forEach(x=>cells(x.cells).forEach(([r,c])=>u+=`<rect x="${c}" y="${r}" width="1" height="1" fill="#9aa5b1" opacity=".3"/>`));
