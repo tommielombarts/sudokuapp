@@ -480,7 +480,7 @@ function trail(x){if(x.s?.done)return `<span class="trail done" aria-label="Solv
 const card=(x,plain)=>{const num=numOf(x),th=x.th?.sig===sig(x)?x.th:null,f=x.m.f.filter(f=>!/×/.test(f)).sort((a,b)=>(b==='Needs SudokuPad')-(a==='Needs SudokuPad'));
   // The setter in grey text, the tags as small capsules after it.
   const sub=(x.m.a?`<span class="au">${esc(x.m.a)}</span>`:'')+f.map(t=>`<i${t==='Needs SudokuPad'?' class="need"':''}>${esc(t)}</i>`).join('');
-  const acts=plain?'':`<span class="acts"><button class="sb" data-sh="${x.id}">Share</button>${x.s?`<button class="rb" data-r="${x.id}">Reset</button>`:''}<button class="db" data-d="${x.id}">Delete</button></span>`;
+  const acts=plain?'':`<span class="acts"><button class="sb" data-sh="${x.id}">Share</button>${x.s?`<button class="rb" data-r="${x.id}">Reset</button>`:''}${editing?`<button class="db" data-d="${x.id}">Delete</button>`:''}</span>`;
   return `<li><div class="rowc">${editing&&!plain?`<button class="minus" data-x aria-label="Share, reset or delete ${esc(x.m.t)}"></button>`:''}<button class="open" data-o="${x.id}"><svg viewBox="${th?th.vb:'0 0 1 1'}" data-t="${th?'':x.id}" aria-hidden="true">${th?th.h:''}</svg><span><b>${num?num+' · ':''}${esc(x.m.t)}</b>${sub?`<span class="sub">${sub}</span>`:''}</span>${trail(x)}${editing&&!plain?'':CHEV}</button></div>${acts}</li>`};
 $('q').oninput=e=>{query=e.target.value.trim();renderLib()};
 $('list').onclick=e=>{const o=e.target.closest('[data-o]')?.dataset.o,d=e.target.closest('[data-d]')?.dataset.d,r=e.target.closest('[data-r]')?.dataset.r,sh=e.target.closest('[data-sh]')?.dataset.sh;
@@ -488,7 +488,7 @@ $('list').onclick=e=>{const o=e.target.closest('[data-o]')?.dataset.o,d=e.target
   if(e.target.closest('[data-x]')){const c=e.target.closest('.rowc');return slideRow(c,-c.nextElementSibling.offsetWidth)}
   if(o&&!editing){pushed=true;location.hash=o}
   if(r)resetLib(r);if(d)delLib(d);if(sh)shareLib(sh)};
-// Rows slide left to show Share, Reset and Delete, by a swipe or by the red button in Edit mode. A tap anywhere else slides an open row back.
+// Rows slide left to show Share and Reset, by a swipe; in Edit mode the red button slides them out with Delete. A tap anywhere else slides an open row back.
 let openRow=null,eat=false;
 function slideRow(c,to,v=0){c._stop?.();c._stop=spring(parseFloat(c.style.translate)||0,to,v,x=>c.style.translate=Math.abs(x)<.5?'':`${x}px 0`);openRow=to?c:openRow===c?null:openRow}
 addEventListener('pointerdown',e=>{eat=false;if(openRow&&!e.target.closest('.acts')){if(!openRow.contains(e.target))slideRow(openRow,0);eat=true}},true);
