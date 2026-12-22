@@ -630,6 +630,7 @@ function openPuzzle(x){
 }
 function showCard(on){$('card').hidden=!on;$('info').classList.toggle('on',on);$('start').textContent=st.started?'Continue':'Start'}
 const start=()=>{st.started=true;save();showCard(false)};
+$('cshare').onclick=()=>shareLib(cur.id);
 const reset=async()=>{if(!await ask('All digits, marks, colours and the timer for this puzzle will be cleared.','Reset Puzzle'))return;
   showWon(false);pushUndo();st=fresh(cur.p.R*cur.p.C);st.started=true;bad.clear();save();setMsg();showClock();draw();showCard(false)};
 function setMsg(t,cls=''){const m=$('msg');
