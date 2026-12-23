@@ -2,6 +2,7 @@
 
 ## Bugs
 
+- [ ] **Share when deleting**: when deleting a puzzle, the share option should not show on the slider (Edit mode, red button); it stays on a normal swipe. *(phone, 2026-12-22)*
 - [x] **Killer calculator in fog**: the calculator should not reveal the size of cages that are not fully shown. *(phone, 2026-12-17)* Fixed 2026-12-22 (v32): only lit cells pick a cage; the sum fills in once its cell is lit, the number of cells once the whole cage is.
 - [x] **Gray areas missing**: the gray areas of this puzzle don't show: https://sudokupad.app/j2ew0t24cd. This akari puzzle also has no solution. *(phone, 2026-12-17)* Fixed 2026-12-22 (v31): f-puzzles cell colours (`cArray`) were not read; they draw now. Tommie confirmed it fully fixed 2026-12-22.
 - [x] **Tinyurl link fails**: this link doesn't work: https://tinyurl.com/dds8x8cy *(phone, 2026-12-17)* Not fixed, by choice (2026-12-22): it redirects to an app.crackingthecryptic.com link, which the app doesn't read either. v34 lists the link types that work under the paste box and names a shortened link in its error.
