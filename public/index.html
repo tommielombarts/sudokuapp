@@ -100,6 +100,7 @@ button.link{min-height:0;border-radius:0;background:none;padding:0;color:var(--a
 .open .au{flex:none;margin-right:3px}.open .sub i{flex:none;font-style:normal;font-size:12px;line-height:18px;padding:0 6px;border-radius:5px;background:var(--fill);color:var(--mute)}.open .sub i.need{color:var(--acct)}
 .open .trail{flex:none;color:var(--mute);font-size:15px;font-variant-numeric:tabular-nums}
 .open .trail.done{display:flex;align-items:center;gap:5px;color:var(--ok);font-weight:600}.open svg.tick{width:20px;height:20px;background:none;border-radius:0;color:var(--ok)}
+.bars,.open svg.bars{width:14px;height:12px;background:none;border-radius:0;color:var(--mute)}.open .lvl{flex:none;display:flex;margin-right:1px}.ctags .bars{margin-right:5px;vertical-align:-1px}.pop .bars{margin-left:8px;vertical-align:-1px}
 .open .chev{width:8px;height:14px;background:none;border-radius:0;color:var(--mute);opacity:.6}
 .empty{color:var(--mute);text-align:center;padding:24px 0}
 .list+.ghead{margin-top:22px}.gfoot{margin:6px 16px 0;font-size:13px;line-height:1.35;color:var(--mute)}.gfoot code{font:inherit}.sec{scroll-margin-top:calc(52px + env(safe-area-inset-top))}
@@ -247,5 +248,6 @@ input[role=switch]:checked{background:#34c759}input[role=switch]:checked::after{
 <div id="toast" popover="manual" role="status"></div>
 <dialog id="asheet" class="asheet" aria-labelledby="atitle" tabindex="-1" autofocus><div class="agrp"><p id="atitle"></p><button id="aok"></button><button id="aalt" hidden></button></div><button id="ano">Cancel</button></dialog>
 <script src="lz-string.min.js"></script>
+<script src="lengths.js"></script>
 <script src="app.js"></script>
 </body></html>

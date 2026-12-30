@@ -5,7 +5,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const rc=s=>{const m=/R(-?\d+)C(-?\d+)/i.exec(s);return m?[m[1]-1,m[2]-1]:null};
 const plural=(k,w)=>`${k} ${w}${k===1?'':'s'}`;
 const clockText=t=>{t=t|0;const h=t/3600|0,m=(t/60|0)%60,s=t%60,p=x=>String(x).padStart(2,'0');return h?`${h}:${p(m)}:${p(s)}`:`${p(m)}:${p(s)}`};
-let settings=store.get('sp_settings',{}),editing=false,lib=[],cur=null,st=null,sel=new Set(),bad=new Set(),mode='digit',hist={},filters=new Set(),wonFlash=false,pushed=false;
+let settings=store.get('sp_settings',{}),editing=false,lib=[],cur=null,st=null,sel=new Set(),bad=new Set(),mode='digit',hist={},filters=new Set(),levels=new Set(),wonFlash=false,pushed=false;
 
 // ---- decoding ----
 const lzj=d=>{const j=LZString.decompressFromBase64(decodeURIComponent(d));if(!j)throw Error('Puzzle data did not decompress');return j};
@@ -214,6 +214,11 @@ function calibrate(p){
 }
 const parse=(raw,src)=>calibrate(raw._scl?normScl(raw,src):norm(raw));
 const numOf=x=>x.n!==undefined?x.n:(x.n=+(/\/adventure\/(\d+)-/.exec(x.src||'')||[])[1]||null);
+// Difficulty is estimated from the length of the series host's solve video: under 7 minutes is easy, 10 or more is hard.
+const LEVELS=['','Easy','Medium','Hard'];
+const lenOf=x=>window.LENGTHS?.[(/\/adventure\/([^?#]+)/.exec(x.src||'')||[])[1]?.toLowerCase()]||0;
+const levelOf=x=>{const t=lenOf(x);return t?t<420?1:t<600?2:3:0};
+const bars=l=>`<svg class="bars" viewBox="0 0 14 12" aria-hidden="true">${[1,2,3].map(k=>`<rect x="${k*5-5}" y="${12-k*4}" width="4" height="${k*4}" rx="1" fill="currentColor"${k>l?' opacity=".25"':''}/>`).join('')}</svg>`;
 const fresh=N=>({v:cur.p.given.slice(),cr:Array(N).fill(''),ce:Array(N).fill(''),co:Array(N).fill(''),t:0});
 
 // ---- drawing ----
@@ -480,11 +485,12 @@ function say(t){const e=$('toast');clearTimeout(toastT);if(!t)return e.hidePopov
 $('toast').onclick=()=>say('');
 let query='';
 const solved=x=>!!x.s?.done,SF={all:()=>true,todo:x=>!solved(x),done:solved};
-const baseList=()=>lib.filter(x=>[...filters].every(f=>x.m.f.includes(f))&&(!query||(/^\d+$/.test(query)?numOf(x)===+query:(x.m.t+' '+x.m.a).toLowerCase().includes(query.toLowerCase()))))
+const baseList=()=>lib.filter(x=>badged(x)&&(!query||(/^\d+$/.test(query)?numOf(x)===+query:(x.m.t+' '+x.m.a).toLowerCase().includes(query.toLowerCase()))))
   .sort((a,b)=>(numOf(a)??1e9)-(numOf(b)??1e9)||a.added-b.added);
-// Sorting by solve time ranks the solved puzzles only; a solve without a recorded time goes last.
-const SORT={fast:['Fastest first',(a,b)=>(a.s.t||1e9)-(b.s.t||1e9)],slow:['Slowest first',(a,b)=>(b.s.t||0)-(a.s.t||0)]};
-const shownList=()=>{const xs=baseList().filter(SF[settings.sf]||SF.all),by=SORT[settings.sort];return by?xs.filter(solved).sort(by[1]):xs};
+// The third entry says which puzzles a sort ranks. A solve without a recorded time goes last.
+const SORT={fast:['Fastest first',(a,b)=>(a.s.t||1e9)-(b.s.t||1e9),solved],slow:['Slowest first',(a,b)=>(b.s.t||0)-(a.s.t||0),solved],
+  easy:['Easiest first',(a,b)=>lenOf(a)-lenOf(b),levelOf],hard:['Hardest first',(a,b)=>lenOf(b)-lenOf(a),levelOf]};
+const shownList=()=>{const xs=baseList().filter(SF[settings.sf]||SF.all),by=SORT[settings.sort];return by?xs.filter(by[2]).sort(by[1]):xs};
 // Sections follow the Adventure numbers (1–100, 101–200, …); puzzles without a number follow in sections of 100.
 function sectionsOf(xs){const P=[],by={},rest=xs.filter(x=>!numOf(x));
   xs.forEach(x=>{const n=numOf(x);if(!n)return;const k=Math.ceil(n/100);if(!by[k])P.push(by[k]={key:'n'+k,label:`${k*100-99}–${k*100}`,items:[]});by[k].items.push(x)});
@@ -502,18 +508,20 @@ function renderLib(){
   const all={};lib.forEach(x=>x.m.f.forEach(f=>all[f]=(all[f]||0)+1));
   [...filters].forEach(f=>{if(!all[f])filters.delete(f)});
   const keys=Object.keys(all).sort((a,b)=>(/×/.test(b)-/×/.test(a))||all[b]-all[a]||a.localeCompare(b));
+  const lk=[0,0,0,0];lib.forEach(x=>lk[levelOf(x)]++);const rated=lk[1]+lk[2]+lk[3]>0;if(!rated)levels.clear();
   const item=(attr,on,label,k,role)=>`<button ${attr} role="${role}" aria-checked="${on}"><svg class="ck" viewBox="0 0 16 16" aria-hidden="true"><path d="m2.5 8.5 3.5 3.5 7.5-8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>${label}</span><small>${k}</small></button>`;
   $('fmenu').innerHTML='<div class="fh">Show</div>'+[['all','All puzzles'],['todo','Unsolved'],['done','Solved']].map(([k,l])=>item(`data-sf="${k}"`,sf===k,l,n[k],'menuitemradio')).join('')
-    +'<div class="fh">Sort</div>'+[['num','Number'],...Object.entries(SORT).map(([k,v])=>[k,v[0]])].map(([k,l])=>item(`data-so="${k}"`,k===(by?settings.sort:'num'),l,'','menuitemradio')).join('')
+    +'<div class="fh">Sort</div>'+[['num','Number'],...Object.entries(SORT).filter(([,v])=>rated||v[2]!==levelOf).map(([k,v])=>[k,v[0]])].map(([k,l])=>item(`data-so="${k}"`,k===(by?settings.sort:'num'),l,'','menuitemradio')).join('')
+    +(rated?'<div class="fh">Difficulty, from video length</div>'+[1,2,3].map(l=>item(`data-lv="${l}"`,levels.has(l),LEVELS[l]+bars(l),lk[l],'menuitemcheckbox')).join(''):'')
     +(keys.length>1?'<div class="fh">Badges</div>'+keys.map(f=>item(`data-f="${esc(f)}"`,filters.has(f),esc(f),all[f],'menuitemcheckbox')).join(''):'');
-  const act=sf!=='all'||!!by||filters.size>0;$('filt').hidden=$('tools').hidden=lib.length<2;$('filt').classList.toggle('act',act);
-  $('fsum').hidden=!act;$('fsumt').textContent=[{todo:'Unsolved',done:'Solved'}[sf],by?.[0],...filters].filter(Boolean).join(' · ');
+  const act=sf!=='all'||!!by||filters.size>0||levels.size>0;$('filt').hidden=$('tools').hidden=lib.length<2;$('filt').classList.toggle('act',act);
+  $('fsum').hidden=!act;$('fsumt').textContent=[{todo:'Unsolved',done:'Solved'}[sf],by?.[0],[...levels].sort().map(l=>LEVELS[l]).join(' or '),...filters].filter(Boolean).join(' · ');
   const nx=sf==='done'||by?null:upNext();$('conth').hidden=$('contl').hidden=!nx||!!query;
   if(nx){$('conth').textContent=nx.id===settings.last?'Continue':'Up Next';$('contl').innerHTML=card(nx,1)}
   const xs=shownList(),P=by?xs.length?[{label:'',items:xs}]:[]:sectionsOf(xs),one=P.length<2;io.disconnect();
   $('welcome').hidden=lib.length>0&&!job?.adv;advUI();
   $('list').innerHTML=P.length?P.map((p,k)=>(one?'':`<h3 class="ghead sec" id="sec${k}">${p.label}</h3>`)+`<ul class="list">${p.items.map(x=>card(x)).join('')}</ul>`).join('')
-    :lib.length?`<p class="empty">${(settings.sf==='done'||by)&&!query&&!filters.size?'No solved puzzles yet.':'No puzzles match.'}</p>`:'';
+    :lib.length?`<p class="empty">${(settings.sf==='done'||by?.[2]===solved)&&!query&&!filters.size&&!levels.size?'No solved puzzles yet.':'No puzzles match.'}</p>`:'';
   $('lv').querySelectorAll('.list svg[data-t]:not([data-t=""])').forEach(el=>io.observe(el));
   $('idx').hidden=P.length<3;$('lv').classList.toggle('idx',P.length>=3);
   $('idx').innerHTML=P.map((p,k)=>`<b data-s="${k}" aria-label="${p.label}">${/^\d/.test(p.label)?p.label.split('–')[0]:'#'}</b>`).join('');
@@ -523,16 +531,17 @@ function renderLib(){
   $('idx').addEventListener('pointermove',e=>{if(on)jump(e)});
   $('idx').addEventListener('pointerup',()=>on=false);$('idx').addEventListener('pointercancel',()=>on=false)}
 {const lv=$('lv'),nav=lv.querySelector('.nav'),h=$('h1');lv.addEventListener('scroll',()=>nav.classList.toggle('solid',lv.scrollTop>h.offsetTop+h.offsetHeight-nav.offsetHeight),{passive:true})}
-// Among puzzles with the chosen badges: the one last opened while unsolved, else the first started one, else the first unsolved one this app can play.
-const badged=x=>[...filters].every(f=>x.m.f.includes(f));
+// Among puzzles with the chosen badges and difficulty: the one last opened while unsolved, else the first started one, else the first unsolved one this app can play.
+const badged=x=>[...filters].every(f=>x.m.f.includes(f))&&(!levels.size||levels.has(levelOf(x)));
 const upNext=()=>{const l=lib.find(x=>x.id===settings.last);if(l&&!l.s?.done&&badged(l))return l;const xs=baseOrder().filter(x=>!x.s?.done&&badged(x)&&!x.m.f.includes('Needs SudokuPad'));return xs.find(x=>x.s?.started)||xs[0]};
 const baseOrder=()=>lib.slice().sort((a,b)=>(numOf(a)??1e9)-(numOf(b)??1e9)||a.added-b.added);
 const fmenu=on=>{$('fmenu').hidden=!on;$('filt').classList.toggle('on',on);$('filt').setAttribute('aria-expanded',on)};
 $('filt').onclick=()=>fmenu($('fmenu').hidden);
-$('fmenu').onclick=e=>{const b=e.target.closest('button');if(!b)return;const {sf,so,f}=b.dataset;
+$('fmenu').onclick=e=>{const b=e.target.closest('button');if(!b)return;const {sf,so,f,lv}=b.dataset;
+  if(lv){levels.has(+lv)?levels.delete(+lv):levels.add(+lv);return renderLib()}
   // Unsolved puzzles have no solve time, so Unsolved and a time sort switch each other off.
-  if(sf||so){if(sf)settings.sf=sf;else settings.sort=so;if(settings.sf==='todo'&&SORT[settings.sort])sf?settings.sort='num':settings.sf='all';store.set('sp_settings',settings)}else filters.has(f)?filters.delete(f):filters.add(f);renderLib()};
-$('fclear').onclick=()=>{settings.sf='all';settings.sort='num';store.set('sp_settings',settings);filters.clear();renderLib()};
+  if(sf||so){if(sf)settings.sf=sf;else settings.sort=so;if(settings.sf==='todo'&&SORT[settings.sort]?.[2]===solved)sf?settings.sort='num':settings.sf='all';store.set('sp_settings',settings)}else filters.has(f)?filters.delete(f):filters.add(f);renderLib()};
+$('fclear').onclick=()=>{settings.sf='all';settings.sort='num';store.set('sp_settings',settings);filters.clear();levels.clear();renderLib()};
 $('contl').onclick=e=>{if(eat){eat=false;return}const o=e.target.closest('[data-o]')?.dataset.o;if(o){pushed=true;location.hash=o}};
 // A row: title, then setter and badges in grey; a green tick when solved or the filled count when started.
 const TICK='<svg class="tick" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="10" fill="currentColor"/><path d="m5.6 10.3 3 3 5.8-6.4" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -541,7 +550,7 @@ const filled=x=>x.s?x.s.v.filter(Boolean).length-x.m.ng:0;
 function trail(x){if(x.s?.done)return `<span class="trail done" aria-label="Solved in ${clockText(x.s.t)}">${TICK}${clockText(x.s.t)}</span>`;const f=Math.min(filled(x),x.m.nf);return f?`<span class="trail" aria-label="${f} of ${x.m.nf} cells filled">${Math.max(1,Math.round(f/x.m.nf*100))}%</span>`:''}
 const card=(x,plain)=>{const num=numOf(x),th=x.th?.sig===sig(x)?x.th:null,f=x.m.f.filter(f=>!/×/.test(f)).sort((a,b)=>(b==='Needs SudokuPad')-(a==='Needs SudokuPad'));
   // The setter in grey text, the tags as small capsules after it.
-  const sub=(x.m.a?`<span class="au">${esc(x.m.a)}</span>`:'')+f.map(t=>`<i${t==='Needs SudokuPad'?' class="need"':''}>${esc(t)}</i>`).join('');
+  const l=levelOf(x),sub=(l?`<span class="lvl" role="img" aria-label="${LEVELS[l]}">${bars(l)}</span>`:'')+(x.m.a?`<span class="au">${esc(x.m.a)}</span>`:'')+f.map(t=>`<i${t==='Needs SudokuPad'?' class="need"':''}>${esc(t)}</i>`).join('');
   const acts=plain?'':`<span class="acts">${editing?`${x.s?`<button class="rb" data-r="${x.id}">Reset</button>`:''}<button class="db" data-d="${x.id}">Delete</button>`:`<button class="sb" data-sh="${x.id}">Share</button>`}</span>`;
   return `<li><div class="rowc">${editing&&!plain?`<button class="minus" data-x aria-label="${x.s?'Reset or delete':'Delete'} ${esc(x.m.t)}"></button>`:''}<button class="open" data-o="${x.id}"><svg viewBox="${th?th.vb:'0 0 1 1'}" data-t="${th?'':x.id}" aria-hidden="true">${th?th.h:''}</svg><span><b>${num?num+' · ':''}${esc(x.m.t)}</b>${sub?`<span class="sub">${sub}</span>`:''}</span>${trail(x)}${editing&&!plain?'':CHEV}</button></div>${acts}</li>`};
 $('q').oninput=e=>{query=e.target.value.trim();renderLib()};
@@ -684,7 +693,7 @@ function openPuzzle(x){
   const N=x.p.R*x.p.C;cur=x;if(settings.last!==x.id){settings.last=x.id;store.set('sp_settings',settings)}st=x.s||fresh(N);if(!st.cr||st.v.length!==N)st=fresh(N);
   hist[x.id]=hist[x.id]||{u:[],r:[]};sel=new Set();wonFlash=false;lift();live();
   const num=numOf(x);$('ttl').textContent=(num?num+' · ':'')+x.p.title;$('by').textContent=x.p.author?'by '+x.p.author:'';
-  $('ctags').innerHTML=x.m.f.map(t=>`<i${t==='Needs SudokuPad'?' class="need"':''}>${esc(t)}</i>`).join('');
+  const l=levelOf(x);$('ctags').innerHTML=(l?`<i>${bars(l)}${LEVELS[l]}</i>`:'')+x.m.f.map(t=>`<i${t==='Needs SudokuPad'?' class="need"':''}>${esc(t)}</i>`).join('');
   $('rulestxt').textContent=x.p.rules||'Normal sudoku rules apply.';
   $('needtxt').hidden=!x.p.need&&!x.p.tip;$('needtxt').textContent=x.p.need?`This puzzle needs ${x.p.need}, which this app can’t do yet. Open it in SudokuPad to play it fully.`:x.p.tip||'';
   const link=/^https?:/.test(x.src||'')?x.src:'';$('splink').hidden=!link;if(link)$('splink').href=link;
