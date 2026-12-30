@@ -11,6 +11,7 @@
 
 ## Features
 
+- [ ] **German whispers in SudokuPad links**: whisper lines are not captured, and these puzzles don't appear in the filtering. *(phone, 2026-12-27)* From the code (2026-12-30): f-puzzles links are tagged and checked. A SudokuPad link gets the Whispers filter tag only when its rules text contains "whisper", and its whisper lines have no conflict check.
 - [x] **Show tiles by colour**: double-tapping an only-colour tile should show all tiles with that colour. *(phone, 2026-12-17)* Done 2026-12-22 (v32): an empty cell with one colour selects every cell holding that colour; a cell with several colours does nothing.
 - [x] **Share link from the library**: get the puzzle share link from existing puzzles. We need that. (I feel like even SudokuPad doesn't have this.) *(phone, 2026-12-17)* Done 2026-12-22 (v32): Share in a row's swipe actions sends the link the puzzle came from; a pasted grid gets a SudokuPad link.
 - [x] **Difficulty from Logic Masters**: can we find the difficulty of puzzles on Logic Masters? *(phone, 2026-12-17)* Answered 2026-12-22: Logic Masters pages show a 1-5 level, but importing their pages was dropped as too much hassle. The puzzle data itself has no difficulty: a sample of 61 of the 1,398 Adventure puzzles holds only title, author, rules, solution and `source` (the Sudoku Maker version).
