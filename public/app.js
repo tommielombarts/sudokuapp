@@ -46,8 +46,8 @@ const rawOf=d=>d.startsWith('fpuz')?fpuz(d.slice(4)):d.startsWith('scl')?scl(d.s
 // ---- puzzle model ----
 // Both formats become {R,C,given,play,reg,groups,chk,u,o,vb,labels,...}: groups never repeat a digit, chk holds the variant checks by type,
 // u and o are the static SVG drawn under and over the grid lines.
-const KEYF={killercage:'Killer',thermometer:'Thermo',arrow:'Arrow',renban:'Renban',whispers:'Whispers',palindrome:'Palindrome',betweenline:'Between lines',difference:'Kropki',ratio:'Kropki',xv:'XV',littlekillersum:'Little killer',odd:'Odd/even',even:'Odd/even',antiking:'Anti-king',antiknight:'Anti-knight',nonconsecutive:'Nonconsecutive',regionsumline:'Region sum',entropicline:'Entropic',sandwichsum:'Sandwich',xsum:'X-sums',quadruple:'Quadruple','diagonal+':'Diagonal','diagonal-':'Diagonal',extraregion:'Extra region',clone:'Clone',modularline:'Modular'};
-const RULEF=[[/killer/i,'Killer'],[/thermo/i,'Thermo'],[/\barrows?\b/i,'Arrow'],[/kropki|white dot|black dot/i,'Kropki'],[/whisper/i,'Whispers'],[/renban/i,'Renban'],[/\bXV\b|\bX and V\b/,'XV'],[/little killer/i,'Little killer'],[/between line/i,'Between lines'],[/palindrom/i,'Palindrome'],[/\bodd\b[^.]*\beven\b|\beven\b[^.]*\bodd\b/i,'Odd/even'],[/parity/i,'Parity'],
+const KEYF={killercage:'Killer',thermometer:'Thermo',arrow:'Arrow',renban:'Renban',palindrome:'Palindrome',betweenline:'Between lines',difference:'Kropki',ratio:'Kropki',xv:'XV',littlekillersum:'Little killer',odd:'Odd/even',even:'Odd/even',antiking:'Anti-king',antiknight:'Anti-knight',nonconsecutive:'Nonconsecutive',regionsumline:'Region sum',entropicline:'Entropic',sandwichsum:'Sandwich',xsum:'X-sums',quadruple:'Quadruple','diagonal+':'Diagonal','diagonal-':'Diagonal',extraregion:'Extra region',clone:'Clone',modularline:'Modular'};
+const RULEF=[[/killer/i,'Killer'],[/thermo/i,'Thermo'],[/\barrows?\b/i,'Arrow'],[/kropki|white dot|black dot/i,'Kropki'],[/renban/i,'Renban'],[/\bXV\b|\bX and V\b/,'XV'],[/little killer/i,'Little killer'],[/between line/i,'Between lines'],[/palindrom/i,'Palindrome'],[/\bodd\b[^.]*\beven\b|\beven\b[^.]*\bodd\b/i,'Odd/even'],[/parity/i,'Parity'],
   [/region sum/i,'Region sum'],[/sequence line/i,'Sequence lines'],[/\boutside\b/i,'Outside'],[/sandwich/i,'Sandwich'],[/skyscraper/i,'Skyscraper'],[/entropic/i,'Entropic'],[/zipper/i,'Zipper'],[/nabner/i,'Nabner'],[/modular/i,'Modular'],[/x-?sums?\b/i,'X-sums'],[/quadruple/i,'Quadruple'],
   [/anti-?king/i,'Anti-king'],[/anti-?knight/i,'Anti-knight'],[/nonconsecutive|non-consecutive/i,'Nonconsecutive'],[/irregular/i,'Irregular']];
 const NEED=[[/\bfog\b/i,'fog of war'],[/schr(ö|o)dinger/i,'two digits in one cell'],[/chaos construction|divide the grid into/i,'drawing regions'],[/\bdraw\b[^.]{0,60}\b(loops?|paths?|snakes?|lines?|regions?|walls?|fences?)\b/i,'drawing lines'],[/\bshade (some|each|one|a|an|the|every|\d+)\b/i,'shading cells']];
@@ -55,6 +55,51 @@ const NOROWCOL=/(sudoku )?rules (do not|don['’]t) apply|somedoku|suguru|(may|c
 // The cell and its neighbours, the area a correct digit clears of fog.
 const near=(i,R,C)=>{const r=i/C|0,c=i%C,a=[];for(let y=r-1;y<=r+1;y++)for(let x=c-1;x<=c+1;x++)if(y>=0&&x>=0&&y<R&&x<C)a.push(y*C+x);return a};
 const META=/^\s*(title|author|rules|solution|msgcorrect|msgincorrect|msgpartial)\s*:\s*([\s\S]*)$/i;
+// ---- whisper lines ----
+// The rules say how far neighbouring digits on a whisper line are apart; the data often holds only a coloured line. A rule is
+// {name, max: at most instead of at least, k, colour, all: every line in the grid}.
+const HUE={red:[340,15],orange:[12,48],gold:[35,60],yellow:[45,72],green:[70,165],teal:[155,200],turquoise:[155,200],cyan:[170,200],blue:[185,255],purple:[255,320],pink:[290,350]};
+const HUES=new RegExp(`\\b(${Object.keys(HUE).join('|')}|gr[ae]y|black)\\b`,'gi'),WNAME=/\b(german|dutch|chinese)\s+whisper/gi,NUMW={one:1,two:2,three:3,four:4,five:5,six:6};
+const WGAP=/adjacent digits\b[^.\n]{0,90}?(?:(at least|at most|no more than)\s+(\d|one|two|three|four|five|six)\b|\bby\s+(\d)\s+or\s+(more|less|fewer)|\bof\s+(\d)\s+or\s+(more|less|fewer))/gi;
+function whisperRules(t){
+  const out=[];let from=0;
+  for(const m of t.matchAll(WGAP)){
+    // The rule's own paragraph up to the number, with the paragraph before it when that is only a heading.
+    let a=Math.max(from,t.lastIndexOf('\n',m.index)+1);if(a>from&&!/\blines?\b|whisper/i.test(t.slice(a,m.index)))a=Math.max(from,t.lastIndexOf('\n',a-2)+1);
+    const end=m.index+m[0].length,s=t.slice(a,end),w=(m[2]||m[3]||m[5]).toLowerCase();from=end;
+    out.push({name:[...s.matchAll(WNAME)].at(-1)?.[1].toLowerCase(),word:/whisper/i.test(s),max:/most|no more|less|fewer/i.test(m[1]||m[4]||m[6]),k:NUMW[w]||+w,
+      colour:/\blines?\b/i.test(s)?[...s.matchAll(HUES)].at(-1)?.[1].toLowerCase().replace('gray','grey'):undefined,all:/\ball lines\b|\blines (in|on) the grid\b/i.test(s)})}
+  return out;
+}
+function hasColour(hex,name){
+  let h=/^#([0-9a-f]{3,8})$/i.exec(hex||'')?.[1];if(!h)return false;if(h.length<6)h=[...h].map(x=>x+x).join('');
+  const [r,g,b]=[0,2,4].map(i=>parseInt(h.slice(i,i+2),16)),mx=Math.max(r,g,b),d=mx-Math.min(r,g,b);
+  if(name==='black')return mx<60;if(name==='white')return d<30&&mx>=240;if(name==='grey')return d<30&&mx>=60&&mx<240;if(d<30)return false;
+  const u=((mx===r?(g-b)/d:mx===g?2+(b-r)/d:4+(r-g)/d)*60+360)%360,[lo,hi]=HUE[name];return lo<hi?u>=lo&&u<=hi:u>=lo||u<=hi;
+}
+const apart=(a,b,w)=>w.max?Math.abs(a-b)<=w.k:Math.abs(a-b)>=w.k;
+// Cells along a drawn line, given as [row, column] points in cell units; null when it doesn't run from centre to centre.
+function lineCells(P,R,C){
+  const out=[];for(const [y,x] of P){const r=Math.floor(y),c=Math.floor(x);if(!(r>=0&&c>=0&&r<R&&c<C)||Math.hypot(y-r-.5,x-c-.5)>.3)return null;
+    if(!out.length){out.push([r,c]);continue}
+    const [r0,c0]=out.at(-1),dr=r-r0,dc=c-c0,n=Math.max(Math.abs(dr),Math.abs(dc));if(dr&&dc&&Math.abs(dr)!==Math.abs(dc))return null;
+    for(let k=1;k<=n;k++)out.push([r0+dr/n*k,c0+dc/n*k])}
+  return out.length>1?out.map(([r,c])=>r*C+c):null;
+}
+// Adds the whisper checks and tags. own: lines the data itself calls whispers; drawn: [{c: cells, colour}], which count only when
+// the rules name their colour (or all lines) and the solution fits the rule on every one of them.
+function whispers(p,rules,feats,own,drawn){
+  const W=whisperRules(rules),sol=p.solution,fits=(c,w)=>c.every((i,x)=>!x||!sol?.[i]||!sol[c[x-1]]||apart(sol[i]%10,sol[c[x-1]]%10,w));
+  const N=sol?Math.max(...sol.map(x=>x%10)):Math.min(p.C,9),kind=w=>w.max?w.k===2&&'Chinese':w.k===Math.ceil(N/2)?'German':w.k===Math.ceil(N/2)-1&&'Dutch',L=p.chk.whisper=[];
+  const main=W.find(w=>w.word)||W[0]||{k:Math.ceil(N/2)};own.forEach(c=>L.push({c,w:W.find(w=>w.word&&sol&&fits(c,w))||main}));
+  let tagged=false;const tag=(name,w)=>{const n=name?name[0].toUpperCase()+name.slice(1):w&&kind(w);feats.add(n?n+' whispers':'Whispers');tagged=true};
+  for(const w of W){
+    const ls=drawn.filter(l=>w.colour?hasColour(l.colour,w.colour):w.all&&!hasColour(l.colour,'white'));
+    const on=sol&&ls.length>0&&ls.every(l=>fits(l.c,w));if(on)ls.forEach(l=>L.push({c:l.c,w}));
+    if(w.word||on)tag(w.name,w)}
+  for(const m of rules.matchAll(WNAME))tag(m[1].toLowerCase());
+  if(!tagged&&(own.length||/whisper/i.test(rules)))tag('',own.length&&main);
+}
 function finish(p,rules,feats,need){
   rules=rules.normalize('NFKC');
   RULEF.forEach(([re,l])=>re.test(rules)&&feats.add(l));
@@ -107,7 +152,7 @@ function norm(p){
     kropki:[...(p.difference||[]).map(o=>[...ids(o.cells),0,+o.value||1]),...(p.ratio||[]).map(o=>[...ids(o.cells),1,+o.value||2])].filter(a=>a.length===4),
     xv:(p.xv||[]).map(o=>[...ids(o.cells),o.value||'']).filter(a=>a.length===3&&/^[XV]$/.test(a[2])),
     odd:ids((p.odd||[]).map(o=>o.cell)),even:ids((p.even||[]).map(o=>o.cell)),between:L('betweenline'),
-    renban:L('renban'),whisper:L('whispers'),wgap:+(/whisper[\s\S]{0,200}?(?:at least|difference of|differ by)\s+(?:at least\s+)?(\d)/i.exec(rulesN)||[])[1]||5,pal:L('palindrome'),
+    renban:L('renban'),pal:L('palindrome'),
     seq:/sequence line/i.test(rulesN)?plain.map(l=>l.filter(inG).map(id)):[],
     rsum:[...L('regionsumline'),...(/region sum/i.test(rulesN)?plain.map(l=>l.filter(inG).map(id)):[])],
     king:!!p.antiking||/anti-?king/i.test(rulesN),knight:!!p.antiknight||/anti-?knight/i.test(rulesN),noncon:!!p.nonconsecutive,
@@ -122,6 +167,7 @@ function norm(p){
   fpuzLayers(q,p,{cells,lk,outs,texts,gcages});
   // f-puzzles fog: foglight cells start lit, fogofwar cells are light sources that light their neighbours too.
   if(p.foglight||p.fogofwar)q.fog={init:[...new Set([...ids(p.foglight),...ids(p.fogofwar).flatMap(i=>near(i,n,n))])],trig:null};
+  whispers(q,rulesN,feats,L('whispers'),(p.line||[]).flatMap(o=>(o.lines||[]).map(l=>({c:lineCells(cells(l).map(([r,c])=>[r+.5,c+.5]),n,n),colour:o.outlineC}))).filter(l=>l.c));
   q.zero=!!S.zero;q.opt=S.opt;return finish(q,rules,feats,S.letters?'letters':'');
 }
 function normScl(j,src=''){
@@ -154,7 +200,8 @@ function normScl(j,src=''){
   const te=(j.triggereffect||[]).filter(o=>o.trigger?.type==='cellvalue'&&o.effect?.type==='foglight');
   if(Array.isArray(j.foglight)||fogCage||te.length){const trig=te.length?te.map(o=>({t:rcs(o.trigger.cell),e:rcs(o.effect.cells)})).filter(o=>o.t.length):null;
     q.fog={init:[...new Set([...(j.foglight||[]).filter(ok).filter(inG).map(id),...fogC])],trig}}
-  q.zero=!!S.zero;q.opt=S.opt;return finish(q,String(meta.rules||''),new Set(),'');
+  const feats=new Set();whispers(q,rulesN,feats,[],(j.lines||[]).filter(l=>Array.isArray(l?.wayPoints)).map(l=>({c:lineCells(l.wayPoints.filter(ok).map(a=>a.map(Number)),R,C),colour:l.color})).filter(l=>l.c));
+  q.zero=!!S.zero;q.opt=S.opt;return finish(q,String(meta.rules||''),feats,'');
 }
 // Fit the rules to the puzzle's own solution: a no-repeat group that repeats in the solution is not one, and a variant
 // check type that flags the solution reads this puzzle's rules differently, so it is switched off for the puzzle.
@@ -379,6 +426,14 @@ let idxTimer=0;
 const refresh=(x,p)=>{const m=metaOf(p);if(JSON.stringify(m)!==JSON.stringify(x.m)){x.m=m;clearTimeout(idxTimer);idxTimer=setTimeout(saveIdx,500)}return p};
 async function loadP(x){if(!x.p){const d=await idb('readonly',s=>s.get(x.id));if(!d)throw Error('Puzzle data missing');x.p=refresh(x,parse(rawOf(d),x.src))}return x.p}
 const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+// Runs once per TAGV over the whole library in small steps, so puzzles from before a badge change get their new badges.
+const TAGV=1;
+async function retag(){
+  if(settings.tagv===TAGV)return;let ch=false;
+  for(const x of lib.slice()){if(!x.p)try{const d=await idb('readonly',s=>s.get(x.id)),m=x.m;if(d){refresh(x,parse(rawOf(d),x.src));ch=ch||x.m!==m}}catch{}
+    await new Promise(r=>setTimeout(r))}
+  settings.tagv=TAGV;store.set('sp_settings',settings);if(ch&&!$('lv').hidden&&!openRow)renderLib();
+}
 async function init(){
   const old=store.get('sp_lib',null);
   try{if(old){const xs=old.filter(x=>x.raw);
@@ -389,6 +444,7 @@ async function init(){
   const S={};Object.keys(localStorage).forEach(k=>{if(k.startsWith('sp_s_'))S[k.slice(5)]=store.get(k,null)});
   lib=store.get('sp_idx',[]).map(x=>({...x,s:S[x.id]||null}));
   route();
+  setTimeout(retag,1500);
 }
 
 // ---- appearance ----
@@ -746,7 +802,7 @@ function checks(p,v,use=k=>!p.off?.includes(k)){
   if(on('between'))K.between.forEach(ids=>{const e=[ids[0],ids.at(-1)];if(ids.length<3||!full(e))return;const lo=Math.min(...val(e)),hi=Math.max(...val(e));
     ids.slice(1,-1).forEach(i=>{if(v[i]&&(n(i)<=lo||n(i)>=hi))mark([i,...e])})});
   if(on('renban'))K.renban.forEach(ids=>{dup(ids);const f=ids.filter(i=>v[i]);if(f.length&&Math.max(...val(f))-Math.min(...val(f))>=ids.length)mark(f)});
-  if(on('whisper'))K.whisper.forEach(ids=>ids.forEach((i,x)=>x&&pair(ids[x-1],i,(a,c)=>Math.abs(a-c)>=(K.wgap||5))));
+  if(on('whisper'))K.whisper.forEach(({c:ids,w})=>ids.forEach((i,x)=>x&&pair(ids[x-1],i,(a,c)=>apart(a,c,w))));
   if(on('pal'))K.pal.forEach(ids=>ids.forEach((i,x)=>pair(i,ids[ids.length-1-x],(a,c)=>a===c)));
   if(on('seq'))K.seq.forEach(ids=>{const f=ids.map((i,x)=>[x,i]).filter(([,i])=>v[i]);if(f.length<2)return;
     const [[x0,i0],[x1,i1]]=f,d=(n(i1)-n(i0))/(x1-x0);if(!Number.isInteger(d)||!d||f.some(([x,i])=>n(i)!==n(i0)+d*(x-x0)))mark(f.map(([,i])=>i))});
