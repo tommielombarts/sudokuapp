@@ -482,7 +482,9 @@ let query='';
 const solved=x=>!!x.s?.done,SF={all:()=>true,todo:x=>!solved(x),done:solved};
 const baseList=()=>lib.filter(x=>[...filters].every(f=>x.m.f.includes(f))&&(!query||(/^\d+$/.test(query)?numOf(x)===+query:(x.m.t+' '+x.m.a).toLowerCase().includes(query.toLowerCase()))))
   .sort((a,b)=>(numOf(a)??1e9)-(numOf(b)??1e9)||a.added-b.added);
-const shownList=()=>baseList().filter(SF[settings.sf]||SF.all);
+// Sorting by solve time ranks the solved puzzles only; a solve without a recorded time goes last.
+const SORT={fast:['Fastest first',(a,b)=>(a.s.t||1e9)-(b.s.t||1e9)],slow:['Slowest first',(a,b)=>(b.s.t||0)-(a.s.t||0)]};
+const shownList=()=>{const xs=baseList().filter(SF[settings.sf]||SF.all),by=SORT[settings.sort];return by?xs.filter(solved).sort(by[1]):xs};
 // Sections follow the Adventure numbers (1–100, 101–200, …); puzzles without a number follow in sections of 100.
 function sectionsOf(xs){const P=[],by={},rest=xs.filter(x=>!numOf(x));
   xs.forEach(x=>{const n=numOf(x);if(!n)return;const k=Math.ceil(n/100);if(!by[k])P.push(by[k]={key:'n'+k,label:`${k*100-99}–${k*100}`,items:[]});by[k].items.push(x)});
@@ -496,21 +498,22 @@ async function thumb(el){const x=lib.find(y=>y.id===el.dataset.t);if(!x)return;
   if(x.th?.sig!==sig(x)){try{const p=x.p||refresh(x,parse(rawOf(await idb('readonly',s=>s.get(x.id))),x.src));x.th={sig:sig(x),...svg(p,x.s,{thumb:1})}}catch{return}}
   el.dataset.t='';el.setAttribute('viewBox',x.th.vb);el.innerHTML=x.th.h}
 function renderLib(){
-  const B=baseList(),n={all:B.length,todo:B.filter(SF.todo).length,done:B.filter(SF.done).length},sf=SF[settings.sf]?settings.sf:'all';
+  const B=baseList(),n={all:B.length,todo:B.filter(SF.todo).length,done:B.filter(SF.done).length},sf=SF[settings.sf]?settings.sf:'all',by=SORT[settings.sort];
   const all={};lib.forEach(x=>x.m.f.forEach(f=>all[f]=(all[f]||0)+1));
   [...filters].forEach(f=>{if(!all[f])filters.delete(f)});
   const keys=Object.keys(all).sort((a,b)=>(/×/.test(b)-/×/.test(a))||all[b]-all[a]||a.localeCompare(b));
   const item=(attr,on,label,k,role)=>`<button ${attr} role="${role}" aria-checked="${on}"><svg class="ck" viewBox="0 0 16 16" aria-hidden="true"><path d="m2.5 8.5 3.5 3.5 7.5-8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>${label}</span><small>${k}</small></button>`;
   $('fmenu').innerHTML='<div class="fh">Show</div>'+[['all','All puzzles'],['todo','Unsolved'],['done','Solved']].map(([k,l])=>item(`data-sf="${k}"`,sf===k,l,n[k],'menuitemradio')).join('')
+    +'<div class="fh">Sort</div>'+[['num','Number'],...Object.entries(SORT).map(([k,v])=>[k,v[0]])].map(([k,l])=>item(`data-so="${k}"`,k===(by?settings.sort:'num'),l,'','menuitemradio')).join('')
     +(keys.length>1?'<div class="fh">Badges</div>'+keys.map(f=>item(`data-f="${esc(f)}"`,filters.has(f),esc(f),all[f],'menuitemcheckbox')).join(''):'');
-  const act=sf!=='all'||filters.size>0;$('filt').hidden=$('tools').hidden=lib.length<2;$('filt').classList.toggle('act',act);
-  $('fsum').hidden=!act;$('fsumt').textContent=[{todo:'Unsolved',done:'Solved'}[sf],...filters].filter(Boolean).join(' · ');
-  const nx=sf==='done'?null:upNext();$('conth').hidden=$('contl').hidden=!nx||!!query;
+  const act=sf!=='all'||!!by||filters.size>0;$('filt').hidden=$('tools').hidden=lib.length<2;$('filt').classList.toggle('act',act);
+  $('fsum').hidden=!act;$('fsumt').textContent=[{todo:'Unsolved',done:'Solved'}[sf],by?.[0],...filters].filter(Boolean).join(' · ');
+  const nx=sf==='done'||by?null:upNext();$('conth').hidden=$('contl').hidden=!nx||!!query;
   if(nx){$('conth').textContent=nx.id===settings.last?'Continue':'Up Next';$('contl').innerHTML=card(nx,1)}
-  const P=sectionsOf(shownList()),one=P.length<2;io.disconnect();
+  const xs=shownList(),P=by?xs.length?[{label:'',items:xs}]:[]:sectionsOf(xs),one=P.length<2;io.disconnect();
   $('welcome').hidden=lib.length>0&&!job?.adv;advUI();
   $('list').innerHTML=P.length?P.map((p,k)=>(one?'':`<h3 class="ghead sec" id="sec${k}">${p.label}</h3>`)+`<ul class="list">${p.items.map(x=>card(x)).join('')}</ul>`).join('')
-    :lib.length?`<p class="empty">${settings.sf==='done'&&!query&&!filters.size?'No solved puzzles yet.':'No puzzles match.'}</p>`:'';
+    :lib.length?`<p class="empty">${(settings.sf==='done'||by)&&!query&&!filters.size?'No solved puzzles yet.':'No puzzles match.'}</p>`:'';
   $('lv').querySelectorAll('.list svg[data-t]:not([data-t=""])').forEach(el=>io.observe(el));
   $('idx').hidden=P.length<3;$('lv').classList.toggle('idx',P.length>=3);
   $('idx').innerHTML=P.map((p,k)=>`<b data-s="${k}" aria-label="${p.label}">${/^\d/.test(p.label)?p.label.split('–')[0]:'#'}</b>`).join('');
@@ -526,9 +529,10 @@ const upNext=()=>{const l=lib.find(x=>x.id===settings.last);if(l&&!l.s?.done&&ba
 const baseOrder=()=>lib.slice().sort((a,b)=>(numOf(a)??1e9)-(numOf(b)??1e9)||a.added-b.added);
 const fmenu=on=>{$('fmenu').hidden=!on;$('filt').classList.toggle('on',on);$('filt').setAttribute('aria-expanded',on)};
 $('filt').onclick=()=>fmenu($('fmenu').hidden);
-$('fmenu').onclick=e=>{const b=e.target.closest('button');if(!b)return;const {sf,f}=b.dataset;
-  if(sf){settings.sf=sf;store.set('sp_settings',settings)}else filters.has(f)?filters.delete(f):filters.add(f);renderLib()};
-$('fclear').onclick=()=>{settings.sf='all';store.set('sp_settings',settings);filters.clear();renderLib()};
+$('fmenu').onclick=e=>{const b=e.target.closest('button');if(!b)return;const {sf,so,f}=b.dataset;
+  // Unsolved puzzles have no solve time, so Unsolved and a time sort switch each other off.
+  if(sf||so){if(sf)settings.sf=sf;else settings.sort=so;if(settings.sf==='todo'&&SORT[settings.sort])sf?settings.sort='num':settings.sf='all';store.set('sp_settings',settings)}else filters.has(f)?filters.delete(f):filters.add(f);renderLib()};
+$('fclear').onclick=()=>{settings.sf='all';settings.sort='num';store.set('sp_settings',settings);filters.clear();renderLib()};
 $('contl').onclick=e=>{if(eat){eat=false;return}const o=e.target.closest('[data-o]')?.dataset.o;if(o){pushed=true;location.hash=o}};
 // A row: title, then setter and badges in grey; a green tick when solved or the filled count when started.
 const TICK='<svg class="tick" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="10" fill="currentColor"/><path d="m5.6 10.3 3 3 5.8-6.4" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -824,7 +828,7 @@ const wrongCount=()=>{const s=cur.p.solution;return s?st.v.filter((x,i)=>x&&s[i]
 function showWon(on){const w=$('won');w.hidden=!on;if(!on)return;$('wontime').textContent=`in ${clockText(st.t)}`;const n=upNext();$('wonnext').hidden=!n||n===cur;$('wonnext').dataset.id=n?.id||''}
 function autoSolve(){
   if(st.done||!complete()||conflicts().size||wrongCount())return;
-  st.done=true;save();wonFlash=true;const x=cur;setTimeout(()=>{wonFlash=false;if(cur===x&&st.done)showWon(true)},1200);
+  st.done=true;st.at=Date.now();save();wonFlash=true;const x=cur;setTimeout(()=>{wonFlash=false;if(cur===x&&st.done)showWon(true)},1200);
   if(navigator.vibrate)navigator.vibrate(30);
 }
 // Check marks in red, until the next change, the digits that differ from the solution, or rule conflicts when the puzzle has no solution, and sums up in the banner.
