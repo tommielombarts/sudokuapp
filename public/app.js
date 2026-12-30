@@ -214,11 +214,11 @@ function calibrate(p){
 }
 const parse=(raw,src)=>calibrate(raw._scl?normScl(raw,src):norm(raw));
 const numOf=x=>x.n!==undefined?x.n:(x.n=+(/\/adventure\/(\d+)-/.exec(x.src||'')||[])[1]||null);
-// Difficulty is estimated from the length of the series host's solve video: under 7 minutes is easy, 10 or more is hard.
-const LEVELS=['','Easy','Medium','Hard'];
+// Difficulty, 1 to 5 stars, is estimated from the length of the series host's solve video; STEPS are the minutes where 2, 3, 4 and 5 stars begin.
+const STEPS=[6,8,10,13];
 const lenOf=x=>window.LENGTHS?.[(/\/adventure\/([^?#]+)/.exec(x.src||'')||[])[1]?.toLowerCase()]||0;
-const levelOf=x=>{const t=lenOf(x);return t?t<420?1:t<600?2:3:0};
-const bars=l=>`<svg class="bars" viewBox="0 0 14 12" aria-hidden="true">${[1,2,3].map(k=>`<rect x="${k*5-5}" y="${12-k*4}" width="4" height="${k*4}" rx="1" fill="currentColor"${k>l?' opacity=".25"':''}/>`).join('')}</svg>`;
+const levelOf=x=>{const t=lenOf(x);return t?1+STEPS.filter(m=>t>=m*60).length:0};
+const stars=l=>`<span class="stars" role="img" aria-label="Difficulty ${l} of 5">${'★'.repeat(l)}<s>${'★'.repeat(5-l)}</s></span>`;
 const fresh=N=>({v:cur.p.given.slice(),cr:Array(N).fill(''),ce:Array(N).fill(''),co:Array(N).fill(''),t:0});
 
 // ---- drawing ----
@@ -508,14 +508,14 @@ function renderLib(){
   const all={};lib.forEach(x=>x.m.f.forEach(f=>all[f]=(all[f]||0)+1));
   [...filters].forEach(f=>{if(!all[f])filters.delete(f)});
   const keys=Object.keys(all).sort((a,b)=>(/×/.test(b)-/×/.test(a))||all[b]-all[a]||a.localeCompare(b));
-  const lk=[0,0,0,0];lib.forEach(x=>lk[levelOf(x)]++);const rated=lk[1]+lk[2]+lk[3]>0;if(!rated)levels.clear();
+  const lk=[0,0,0,0,0,0];lib.forEach(x=>lk[levelOf(x)]++);const rated=lib.length>lk[0];if(!rated)levels.clear();
   const item=(attr,on,label,k,role)=>`<button ${attr} role="${role}" aria-checked="${on}"><svg class="ck" viewBox="0 0 16 16" aria-hidden="true"><path d="m2.5 8.5 3.5 3.5 7.5-8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>${label}</span><small>${k}</small></button>`;
   $('fmenu').innerHTML='<div class="fh">Show</div>'+[['all','All puzzles'],['todo','Unsolved'],['done','Solved']].map(([k,l])=>item(`data-sf="${k}"`,sf===k,l,n[k],'menuitemradio')).join('')
     +'<div class="fh">Sort</div>'+[['num','Number'],...Object.entries(SORT).filter(([,v])=>rated||v[2]!==levelOf).map(([k,v])=>[k,v[0]])].map(([k,l])=>item(`data-so="${k}"`,k===(by?settings.sort:'num'),l,'','menuitemradio')).join('')
-    +(rated?'<div class="fh">Difficulty, from video length</div>'+[1,2,3].map(l=>item(`data-lv="${l}"`,levels.has(l),LEVELS[l]+bars(l),lk[l],'menuitemcheckbox')).join(''):'')
+    +(rated?'<div class="fh">Difficulty, from video length</div>'+[1,2,3,4,5].map(l=>item(`data-lv="${l}"`,levels.has(l),stars(l),lk[l],'menuitemcheckbox')).join(''):'')
     +(keys.length>1?'<div class="fh">Badges</div>'+keys.map(f=>item(`data-f="${esc(f)}"`,filters.has(f),esc(f),all[f],'menuitemcheckbox')).join(''):'');
   const act=sf!=='all'||!!by||filters.size>0||levels.size>0;$('filt').hidden=$('tools').hidden=lib.length<2;$('filt').classList.toggle('act',act);
-  $('fsum').hidden=!act;$('fsumt').textContent=[{todo:'Unsolved',done:'Solved'}[sf],by?.[0],[...levels].sort().map(l=>LEVELS[l]).join(' or '),...filters].filter(Boolean).join(' · ');
+  $('fsum').hidden=!act;$('fsumt').textContent=[{todo:'Unsolved',done:'Solved'}[sf],by?.[0],[...levels].sort().map(l=>l+'★').join(' or '),...filters].filter(Boolean).join(' · ');
   const nx=sf==='done'||by?null:upNext();$('conth').hidden=$('contl').hidden=!nx||!!query;
   if(nx){$('conth').textContent=nx.id===settings.last?'Continue':'Up Next';$('contl').innerHTML=card(nx,1)}
   const xs=shownList(),P=by?xs.length?[{label:'',items:xs}]:[]:sectionsOf(xs),one=P.length<2;io.disconnect();
@@ -550,7 +550,7 @@ const filled=x=>x.s?x.s.v.filter(Boolean).length-x.m.ng:0;
 function trail(x){if(x.s?.done)return `<span class="trail done" aria-label="Solved in ${clockText(x.s.t)}">${TICK}${clockText(x.s.t)}</span>`;const f=Math.min(filled(x),x.m.nf);return f?`<span class="trail" aria-label="${f} of ${x.m.nf} cells filled">${Math.max(1,Math.round(f/x.m.nf*100))}%</span>`:''}
 const card=(x,plain)=>{const num=numOf(x),th=x.th?.sig===sig(x)?x.th:null,f=x.m.f.filter(f=>!/×/.test(f)).sort((a,b)=>(b==='Needs SudokuPad')-(a==='Needs SudokuPad'));
   // The setter in grey text, the tags as small capsules after it.
-  const l=levelOf(x),sub=(l?`<span class="lvl" role="img" aria-label="${LEVELS[l]}">${bars(l)}</span>`:'')+(x.m.a?`<span class="au">${esc(x.m.a)}</span>`:'')+f.map(t=>`<i${t==='Needs SudokuPad'?' class="need"':''}>${esc(t)}</i>`).join('');
+  const l=levelOf(x),sub=(l?`<span class="lvl" role="img" aria-label="Difficulty ${l} of 5">${l}★</span>`:'')+(x.m.a?`<span class="au">${esc(x.m.a)}</span>`:'')+f.map(t=>`<i${t==='Needs SudokuPad'?' class="need"':''}>${esc(t)}</i>`).join('');
   const acts=plain?'':`<span class="acts">${editing?`${x.s?`<button class="rb" data-r="${x.id}">Reset</button>`:''}<button class="db" data-d="${x.id}">Delete</button>`:`<button class="sb" data-sh="${x.id}">Share</button>`}</span>`;
   return `<li><div class="rowc">${editing&&!plain?`<button class="minus" data-x aria-label="${x.s?'Reset or delete':'Delete'} ${esc(x.m.t)}"></button>`:''}<button class="open" data-o="${x.id}"><svg viewBox="${th?th.vb:'0 0 1 1'}" data-t="${th?'':x.id}" aria-hidden="true">${th?th.h:''}</svg><span><b>${num?num+' · ':''}${esc(x.m.t)}</b>${sub?`<span class="sub">${sub}</span>`:''}</span>${trail(x)}${editing&&!plain?'':CHEV}</button></div>${acts}</li>`};
 $('q').oninput=e=>{query=e.target.value.trim();renderLib()};
@@ -693,7 +693,7 @@ function openPuzzle(x){
   const N=x.p.R*x.p.C;cur=x;if(settings.last!==x.id){settings.last=x.id;store.set('sp_settings',settings)}st=x.s||fresh(N);if(!st.cr||st.v.length!==N)st=fresh(N);
   hist[x.id]=hist[x.id]||{u:[],r:[]};sel=new Set();wonFlash=false;lift();live();
   const num=numOf(x);$('ttl').textContent=(num?num+' · ':'')+x.p.title;$('by').textContent=x.p.author?'by '+x.p.author:'';
-  const l=levelOf(x);$('ctags').innerHTML=(l?`<i>${bars(l)}${LEVELS[l]}</i>`:'')+x.m.f.map(t=>`<i${t==='Needs SudokuPad'?' class="need"':''}>${esc(t)}</i>`).join('');
+  const l=levelOf(x);$('ctags').innerHTML=(l?`<i>${stars(l)}</i>`:'')+x.m.f.map(t=>`<i${t==='Needs SudokuPad'?' class="need"':''}>${esc(t)}</i>`).join('');
   $('rulestxt').textContent=x.p.rules||'Normal sudoku rules apply.';
   $('needtxt').hidden=!x.p.need&&!x.p.tip;$('needtxt').textContent=x.p.need?`This puzzle needs ${x.p.need}, which this app can’t do yet. Open it in SudokuPad to play it fully.`:x.p.tip||'';
   const link=/^https?:/.test(x.src||'')?x.src:'';$('splink').hidden=!link;if(link)$('splink').href=link;
